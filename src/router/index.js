@@ -13,6 +13,11 @@ const routes = [
     component: () => import('../views/KitchenDisplayView.vue'),
     meta: { requiresEmployee: true, requiresLogin: true } 
   },
+  {
+    path: '/menu',
+    component: () => import('../views/MenuAdminView.vue'),
+    meta: { requiresAdmin: true, requiresLogin: true }
+  },
   { path: '/login', component: () => import('../views/LoginView.vue') },
   {
     path: '/profile',
@@ -37,7 +42,9 @@ router.beforeEach(async (to, from, next) => {
 
   const isLoginPage = to.path === '/login'
 
-  if (to.meta.requiresEmployee && !authStore.isEmployee) {
+  if (to.meta.requiresAdmin && !authStore.isAdmin) {
+    next(authStore.isLoggedIn ? '/profile' : '/login')
+  } else if (to.meta.requiresEmployee && !authStore.isEmployee) {
     next('/login') // Redirect if not an employee
   } else if (isLoginPage && (authStore.isEmployee || authStore.isLoggedIn)) {
     // Prevent logged-in users from going back to the login screen

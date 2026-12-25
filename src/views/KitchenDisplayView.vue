@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useCoffeeStore } from '../stores/coffeeStore'
+import { describeModifier } from '../modifiers'
 
 const store = useCoffeeStore()
 const now = ref(Date.now())
@@ -8,6 +9,7 @@ let timerInterval = null
 
 // Update "now" every second so the UI timers refresh live
 onMounted(() => {
+    store.listenToOrders()
     timerInterval = setInterval(() => {
         now.value = Date.now()
     }, 1000)
@@ -37,6 +39,14 @@ const getUrgencyClass = (orderId) => {
     return 'normal' // Green (< 3 mins)
 }
 
+// Chosen drink options for a ticket, e.g. [{ label: 'Milk', value: 'Oat Milk' }]
+const itemOptions = (item) =>
+    Object.entries(item.customizations)
+        .filter(([key, value]) => !['temp', 'sweetness'].includes(key) && describeModifier(value))
+        // Orders placed before the editable menu always stored milk, so only trust it on Lattes there
+        .filter(([key]) => key !== 'milk' || typeof item.id === 'string' || item.name === 'Latte')
+        .map(([key, value]) => ({ key, label: store.groupByKey(key)?.label ?? key, value }))
+
 const bumpOrder = (order) => {
     // Standard KDS flow: Received -> Preparing -> Ready
     if (order.status === 'Received') store.updateStatus(order.id, 'Preparing')
@@ -65,13 +75,14 @@ const bumpOrder = (order) => {
                     <div v-for="(item, i) in order.items" :key="i" class="item-line">
                         <div class="item-main">
                             <strong>{{ item.name }}</strong>
+                            <span v-if="item.slow" class="slow-tag">🐢 SLOW</span>
                         </div>
                         <ul class="modifiers">
 
                             <li class="temp-tag" :class="item.customizations.temp">
                                 {{ item.customizations.temp.toUpperCase() }}
                             </li>
-                            <li v-if="item.name === 'Latte'">🥛 {{ item.customizations.milk }} milk</li>
+                            <li v-for="opt in itemOptions(item)" :key="opt.key">➕ {{ opt.label }}: {{ opt.value }}</li>
                             <li v-if="item.customizations.sweetness > 0">🍬 Sweetness: {{ item.customizations.sweetness }}/4
                             </li>
                             <li v-else>🚫 No Sugar</li>
@@ -220,5 +231,14 @@ const bumpOrder = (order) => {
     /* Monospace fonts are great for IDs and Timers */
     font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
     font-weight: bold;
+}
+.slow-tag {
+    margin-left: 8px;
+    background: #f59e0b;
+    color: #1f2937;
+    font-size: 0.75rem;
+    font-weight: bold;
+    padding: 2px 6px;
+    border-radius: 4px;
 }
 </style>

@@ -1,0 +1,60 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function role() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    // Admins can do everything employees can, plus manage the menu
+    function isEmployee() {
+      return request.auth != null && role() in ['employee', 'admin'];
+    }
+
+    function isAdmin() {
+      return request.auth != null && role() == 'admin';
+    }
+
+    match /orders/{orderId} {
+      // Customers can create orders and read their own
+      allow create: if true;
+      allow read: if true;
+
+      // Only Employees can update status or delete
+      allow update, delete: if isEmployee();
+    }
+
+    match /users/{userId} {
+      // Users can only read their own role profile
+      allow read: if request.auth.uid == userId;
+
+      // Allow any logged-in user to check if THEIR OWN ID exists in the employee list
+      allow read: if request.auth != null && request.auth.uid == userId;
+
+      // Allow a user to create their profile only if they are logged in,
+      // the document ID matches their new Auth UID, and they start as a customer.
+      // Employee and admin roles are granted from the Firebase console.
+      allow create: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.role == 'customer';
+
+      // Users can update their own profile (e.g. drinkCount) but not their role
+      allow update: if request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']);
+    }
+
+    match /settings/store {
+      allow read: if true; // Everyone needs to know if they can order
+      allow update: if isEmployee();
+    }
+
+    match /settings/modifiers {
+      allow read: if true; // Customers need the drink options to order
+      allow write: if isAdmin();
+    }
+
+    match /menu/{drinkId} {
+      allow read: if true; // Everyone needs to see the drinks
+      allow write: if isAdmin();
+    }
+  }
+}

@@ -2,15 +2,82 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { db } from '../firebase'
 import { 
-  collection, addDoc, updateDoc, getDoc, doc, onSnapshot, query, orderBy, increment 
+  collection, addDoc, updateDoc, deleteDoc, getDoc, setDoc, doc, onSnapshot, query, orderBy, increment 
 } from 'firebase/firestore'
+import { DEFAULT_MODIFIER_GROUPS, ALL_TEMPS } from '../modifiers'
 
 export const useCoffeeStore = defineStore('coffee', () => {
-  // 1. Menu (Static for now, could also be in DB)
-  const menu = ref([
-    { id: 1, name: 'Americano', price: 4.00 },
-    { id: 2, name: 'Latte', price: 4.00 },
-  ])
+  // 1. Menu (stored in the Firestore 'menu' collection, managed by admins)
+  // Each doc: { name, price, description, status, modifiers: ['milk', 'syrup', ...], sortOrder }
+  // (modifier keys refer to the admin-configured option groups, see src/modifiers.js)
+  // status: 'listed' (orderable), 'soldOut' (shown but can't be ordered) or 'unlisted' (hidden)
+  // temps: which of 'hot' / 'iced' the drink can be served (at least one)
+  // slow: true for drinks that take longer to make (flagged to customers and the kitchen)
+  const DEFAULT_MENU = [
+    { name: 'Americano', price: 4.00, description: 'Espresso topped with hot water.', status: 'listed', modifiers: ['syrup'], temps: ['hot', 'iced'], sortOrder: 0 },
+    { name: 'Latte', price: 4.00, description: 'Espresso with steamed milk and a light layer of foam.', status: 'listed', modifiers: ['milk', 'syrup'], temps: ['hot', 'iced'], sortOrder: 1 },
+  ]
+
+  // Every drink, including unlisted ones (for the admin page)
+  const allDrinks = ref([])
+  const menuLoaded = ref(false)
+
+  const menuCollection = collection(db, 'menu')
+  onSnapshot(query(menuCollection, orderBy('sortOrder')), (snapshot) => {
+    allDrinks.value = snapshot.docs.map(d => {
+      const data = d.data()
+      // Drinks saved before `modifiers` existed only had a hasMilkOptions flag
+      const modifiers = data.modifiers ?? (data.hasMilkOptions ? ['milk'] : [])
+      // ...and before `status` existed only had an `available` flag
+      const status = data.status ?? (data.available === false ? 'unlisted' : 'listed')
+      // Drinks saved before `temps` existed could be ordered hot or iced
+      const temps = Array.isArray(data.temps) && data.temps.length ? data.temps : [...ALL_TEMPS]
+      return { id: d.id, ...data, modifiers, status, temps, slow: data.slow === true }
+    })
+    menuLoaded.value = true
+  }, (error) => {
+    console.error("Menu Listen Error:", error)
+  })
+
+  // Drink option groups admins have configured (settings/modifiers: { groups: [...] })
+  const modifierGroups = ref(DEFAULT_MODIFIER_GROUPS.map(g => ({ ...g, choices: [...g.choices] })))
+  const modifiersRef = doc(db, 'settings', 'modifiers')
+  onSnapshot(modifiersRef, (snap) => {
+    if (snap.exists() && Array.isArray(snap.data().groups)) modifierGroups.value = snap.data().groups
+  }, (error) => {
+    console.error("Modifier Groups Listen Error:", error)
+  })
+
+  const setModifierGroups = async (groups) => {
+    await setDoc(modifiersRef, { groups })
+  }
+
+  const groupByKey = (key) => modifierGroups.value.find(g => g.key === key)
+
+  // What customers see: listed and sold-out drinks (sold-out ones can't be ordered)
+  const menu = computed(() => allDrinks.value.filter(d => d.status !== 'unlisted'))
+
+  const isOrderable = (drinkId) => allDrinks.value.some(d => d.id === drinkId && d.status === 'listed')
+
+  // Cart items whose drink has since sold out or been unlisted
+  const unorderableCartItems = computed(() => cart.value.filter(item => !isOrderable(item.id)))
+
+  const addDrink = async (drink) => {
+    const nextOrder = allDrinks.value.reduce((max, d) => Math.max(max, d.sortOrder ?? 0), -1) + 1
+    await addDoc(menuCollection, { status: 'listed', modifiers: [], temps: [...ALL_TEMPS], slow: false, ...drink, sortOrder: nextOrder })
+  }
+
+  const updateDrink = async (drinkId, changes) => {
+    await updateDoc(doc(db, 'menu', drinkId), changes)
+  }
+
+  const deleteDrink = async (drinkId) => {
+    await deleteDoc(doc(db, 'menu', drinkId))
+  }
+
+  const seedDefaultMenu = async () => {
+    await Promise.all(DEFAULT_MENU.map(d => addDoc(menuCollection, d)))
+  }
 
   // 2. Orders State
   const orders = ref([])
@@ -90,16 +157,20 @@ export const useCoffeeStore = defineStore('coffee', () => {
 
   // 3. Actions
   const placeOrder = async (items, customerName, customerUid) => {
-    console.log(customerUid)
-    const userDocRef = doc(db, 'users', customerUid)
-    const userRef = await getDoc(userDocRef);
-    console.log(userRef)
+    const unavailable = items.filter(item => !isOrderable(item.id))
+    if (unavailable.length) {
+      throw new Error(`No longer available: ${unavailable.map(i => i.name).join(', ')}. Remove it from your cart to order.`)
+    }
 
+    // Guests have no user doc (customerUid is null), so they get no loyalty count
     let drinkCount = 0;
-    if (userRef.exists()) {
-      drinkCount = userRef.data().drinkCount;
-    } else {
-      console.log("user does not exist")
+    if (customerUid) {
+      const userRef = await getDoc(doc(db, 'users', customerUid));
+      if (userRef.exists()) {
+        drinkCount = userRef.data().drinkCount;
+      } else {
+        console.log("user does not exist")
+      }
     }
     
     let totalPrice = 0.00;
@@ -181,5 +252,5 @@ export const useCoffeeStore = defineStore('coffee', () => {
       .sort((a,b) => a.createdAt - b.createdAt)
   })
 
-  return { menu, orders, activeOrders, cart, isStoreOpen, listenToOrders, placeOrder, updateStatus, togglePayment, addToCart, removeFromCart, clearCart, computeItemPrice }
+  return { menu, allDrinks, menuLoaded, modifierGroups, setModifierGroups, groupByKey, isOrderable, unorderableCartItems, addDrink, updateDrink, deleteDrink, seedDefaultMenu, orders, activeOrders, cart, isStoreOpen, listenToOrders, placeOrder, updateStatus, togglePayment, addToCart, removeFromCart, clearCart, computeItemPrice }
 })
