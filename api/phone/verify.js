@@ -16,7 +16,7 @@ import { checkCode } from '../_lib/sms.js'
 
 const findUidByPhone = async (phone) => {
   try {
-    return (await adminAuth.getUserByPhoneNumber(phone)).uid
+    return (await adminAuth().getUserByPhoneNumber(phone)).uid
   } catch (err) {
     if (err.code === 'auth/user-not-found') return null
     throw err
@@ -27,7 +27,7 @@ const signIn = async (phone, name) => {
   let uid = await findUidByPhone(phone)
   let isNew = false
   if (uid) {
-    const userRef = db.collection('users').doc(uid)
+    const userRef = db().collection('users').doc(uid)
     const user = await getUserDoc(uid)
     if (!user) {
       if (!name) throw new HttpError(400, 'What name should we put on your orders?', 'name-required')
@@ -37,28 +37,28 @@ const signIn = async (phone, name) => {
     }
   } else {
     if (!name) throw new HttpError(400, 'What name should we put on your orders?', 'name-required')
-    uid = (await adminAuth.createUser({ phoneNumber: phone })).uid
-    await db.collection('users').doc(uid).set({
+    uid = (await adminAuth().createUser({ phoneNumber: phone })).uid
+    await db().collection('users').doc(uid).set({
       name, role: 'customer', guest: true, phoneNumber: phone, drinkCount: 0, createdAt: new Date(),
     })
     isNew = true
   }
-  return { customToken: await adminAuth.createCustomToken(uid), isNew }
+  return { customToken: await adminAuth().createCustomToken(uid), isNew }
 }
 
 // Moves a guest's orders and drink count into an account, then deletes the guest
 const mergeGuestInto = async (guestUid, accountUid) => {
   const guest = await getUserDoc(guestUid)
-  const orders = await db.collection('orders').where('user_id', '==', guestUid).get()
+  const orders = await db().collection('orders').where('user_id', '==', guestUid).get()
   for (let i = 0; i < orders.docs.length; i += 400) {
-    const batch = db.batch()
+    const batch = db().batch()
     orders.docs.slice(i, i + 400).forEach(d => batch.update(d.ref, { user_id: accountUid }))
     await batch.commit()
   }
   const drinks = guest?.drinkCount ?? 0
-  await db.collection('users').doc(accountUid).update({ drinkCount: FieldValue.increment(drinks) })
-  await db.collection('users').doc(guestUid).delete()
-  await adminAuth.deleteUser(guestUid) // frees the number for the account
+  await db().collection('users').doc(accountUid).update({ drinkCount: FieldValue.increment(drinks) })
+  await db().collection('users').doc(guestUid).delete()
+  await adminAuth().deleteUser(guestUid) // frees the number for the account
   return { orders: orders.size, drinks }
 }
 
@@ -76,8 +76,8 @@ const link = async (phone, caller) => {
     }
     merged = await mergeGuestInto(ownerUid, caller.uid)
   }
-  await adminAuth.updateUser(caller.uid, { phoneNumber: phone })
-  await db.collection('users').doc(caller.uid).update({ phoneNumber: phone })
+  await adminAuth().updateUser(caller.uid, { phoneNumber: phone })
+  await db().collection('users').doc(caller.uid).update({ phoneNumber: phone })
   return { linked: true, phone, merged }
 }
 

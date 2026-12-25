@@ -4,7 +4,7 @@ import { db } from './firebaseAdmin.js'
 import { HttpError } from './http.js'
 
 export const getFeatures = async () => {
-  const data = (await db.collection('settings').doc('store').get()).data() ?? {}
+  const data = (await db().collection('settings').doc('store').get()).data() ?? {}
   return { phoneSignIn: data.phoneSignIn === true, readyTexts: data.readyTexts === true }
 }
 

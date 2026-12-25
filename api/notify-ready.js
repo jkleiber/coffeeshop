@@ -11,9 +11,9 @@ export default handle(async (body, req) => {
   if (typeof body.orderId !== 'string' || !body.orderId) throw new HttpError(400, 'Missing orderId.', 'invalid-argument')
   if (!(await getFeatures()).readyTexts) return { sent: false, reason: 'disabled' }
 
-  const orderRef = db.collection('orders').doc(body.orderId)
+  const orderRef = db().collection('orders').doc(body.orderId)
   // Claim the notification first so two staff devices can't both send it
-  const order = await db.runTransaction(async (tx) => {
+  const order = await db().runTransaction(async (tx) => {
     const snap = await tx.get(orderRef)
     if (!snap.exists) throw new HttpError(404, 'Order not found.', 'not-found')
     const data = snap.data()
