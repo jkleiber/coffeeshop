@@ -10,6 +10,10 @@ export default defineConfig({
     vue(),
     vueDevTools(),
   ],
+  server: {
+    // /api functions run on Vercel in production; locally via `npm run dev:api`
+    proxy: { '/api': 'http://127.0.0.1:3001' },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))

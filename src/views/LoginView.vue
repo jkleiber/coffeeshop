@@ -1,7 +1,9 @@
 <script setup>
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/authStore'
+import { useCoffeeStore } from '../stores/coffeeStore'
 import { useToastStore, describeError } from '../stores/toastStore'
+import PhoneVerify from '../components/PhoneVerify.vue'
 import { useRouter } from 'vue-router'
 import router from '@/router'
 import { doc, getDoc } from 'firebase/firestore'
@@ -11,6 +13,7 @@ const email = ref('')
 const password = ref('')
 const error = ref('')
 const authStore = useAuthStore()
+const coffeeStore = useCoffeeStore()
 const toast = useToastStore()
 const submitting = ref(false)
 
@@ -55,11 +58,47 @@ const handleLogin = async () => {
             </form>
 
             <p v-if="error" class="error-msg">{{ error }}</p>
+
+            <template v-if="coffeeStore.features.phoneSignIn">
+            <div class="divider"><span>or</span></div>
+            <div class="phone-signin">
+                <h3>Sign in with your phone</h3>
+                <p>Track your order and see your punch card with just your number.</p>
+                <PhoneVerify submit-label="Sign In" :after-verify="() => router.push('/profile')" />
+            </div>
+            </template>
         </div>
     </div>
 </template>
 
 <style scoped>
+.divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 24px 0 18px;
+    color: #9ca3af;
+    font-size: 0.85rem;
+}
+
+.divider::before,
+.divider::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid #e5e7eb;
+}
+
+.phone-signin h3 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+}
+
+.phone-signin p {
+    margin: 0 0 12px;
+    color: #6b7280;
+    font-size: 0.9rem;
+}
+
 .login-container {
     display: flex;
     align-items: center;

@@ -36,3 +36,52 @@ npm run dev
 ```sh
 npm run build
 ```
+
+## Phone numbers and text notifications
+
+Customers can verify a phone number with a texted code to track orders without an
+account, get a text when their order is ready, and keep their punch card. A phone
+guest who later registers keeps the same Firebase user, so their history carries
+over. An existing account that adds a number with guest history gets it merged in.
+
+Codes and texts go through Twilio from the Vercel functions in `api/`. Set these
+in Vercel → Project → Settings → Environment Variables:
+
+| Variable | What it is |
+| --- | --- |
+| `FIREBASE_SERVICE_ACCOUNT` | The JSON key of a Firebase service account (Firebase console → Project settings → Service accounts → Generate new private key), pasted as one line |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | From the Twilio console |
+| `TWILIO_VERIFY_SERVICE_SID` | A Twilio Verify service (`VA...`), used for sign-in codes |
+| `TWILIO_FROM` | A registered sending number (`+1...`) or Messaging Service SID (`MG...`), used for "ready" texts |
+
+US texting needs a registered sender (A2P 10DLC or a verified toll-free number).
+
+### Turning it on
+
+Both features start **off**, so deploying this changes nothing for customers.
+An admin turns them on in **Cashier**, and the server checks the same switches:
+
+- **Phone sign-in** lets customers verify a number to track orders and earn drinks
+  without an account. It needs `FIREBASE_SERVICE_ACCOUNT` and the Twilio Verify variables.
+  Verify sends from Twilio's own numbers, so it works before your sender is approved.
+- **Ready texts** texts opted-in customers when their order is marked ready. It needs
+  `TWILIO_FROM` with an approved sender. Turn it on once Twilio approves the campaign.
+
+Rollout:
+
+1. Merge to `main` and let Vercel deploy.
+2. Deploy the Firestore rules: `npm run deploy:rules`. Do this after the new site is
+   live, because the new rules stop the old site from listing every order.
+3. Set the Vercel variables above and redeploy, then turn on **Phone sign-in**.
+4. When Twilio approves the sender, set `TWILIO_FROM` and turn on **Ready texts**.
+
+### Local development
+
+```sh
+npm run emulators            # Firebase Auth + Firestore emulators (needs Java 25+)
+npm run dev:api:emulators    # the api/ functions, with SMS dev mode
+npm run dev:emulators        # the app, using the emulators
+```
+
+In SMS dev mode every code is `123456` and texts are printed by `dev:api` instead
+of being sent. Dev mode refuses to run on Vercel production.

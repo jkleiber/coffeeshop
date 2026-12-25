@@ -2,9 +2,11 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { db } from '../firebase'
 import { 
-  collection, addDoc, updateDoc, deleteDoc, getDoc, setDoc, doc, onSnapshot, query, orderBy, increment 
+  collection, addDoc, updateDoc, deleteDoc, getDoc, setDoc, doc, onSnapshot, query, orderBy, where, increment 
 } from 'firebase/firestore'
 import { DEFAULT_MODIFIER_GROUPS, ALL_TEMPS } from '../modifiers'
+import { callApi } from '../api'
+import { useToastStore } from './toastStore'
 
 export const useCoffeeStore = defineStore('coffee', () => {
   // 1. Menu (stored in the Firestore 'menu' collection, managed by admins)
@@ -104,14 +106,49 @@ export const useCoffeeStore = defineStore('coffee', () => {
     })
   }
 
+  // Customers only see their own orders: every order of a signed-in customer
+  // (including phone guests), plus one tracked order by id for name-only guests.
+  const myOrders = ref([])
+  let unsubscribeMine = null
+  const listenToMyOrders = (uid) => {
+    if (unsubscribeMine) unsubscribeMine()
+    unsubscribeMine = null
+    myOrders.value = []
+    if (!uid) return
+    // Sorted here rather than in the query, which would need a composite index
+    unsubscribeMine = onSnapshot(query(collection(db, 'orders'), where('user_id', '==', uid)), (snapshot) => {
+      myOrders.value = snapshot.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.createdAt - a.createdAt)
+    }, (error) => {
+      console.error("My Orders Listen Error:", error)
+    })
+  }
+
+  const trackedOrder = ref(null)
+  let unsubscribeTracked = null
+  const trackOrder = (orderId) => {
+    if (unsubscribeTracked) unsubscribeTracked()
+    unsubscribeTracked = null
+    trackedOrder.value = null
+    if (!orderId) return
+    unsubscribeTracked = onSnapshot(doc(db, 'orders', orderId), (snap) => {
+      trackedOrder.value = snap.exists() ? { id: snap.id, ...snap.data() } : null
+    }, (error) => {
+      console.error("Order Tracking Error:", error)
+    })
+  }
+
   // Store open/close status
   const isStoreOpen = ref(true);
+  // Admin switches for text features (see api/_lib/features.js). Missing = off.
+  const features = ref({ phoneSignIn: false, readyTexts: false });
 
   const initStoreStatus = () => {
     const storeRef = doc(db, 'settings', 'store');
     onSnapshot(storeRef, (snap) => {
       if (snap.exists()) {
-        isStoreOpen.value = snap.data().isOpen;
+        const data = snap.data();
+        isStoreOpen.value = data.isOpen;
+        features.value = { phoneSignIn: data.phoneSignIn === true, readyTexts: data.readyTexts === true };
       }
     });
   };
@@ -156,7 +193,8 @@ export const useCoffeeStore = defineStore('coffee', () => {
   }
 
   // 3. Actions
-  const placeOrder = async (items, customerName, customerUid) => {
+  // notifySms: text the customer's verified phone when the order is ready
+  const placeOrder = async (items, customerName, customerUid, { notifySms = false } = {}) => {
     const unavailable = items.filter(item => !isOrderable(item.id))
     if (unavailable.length) {
       throw new Error(`No longer available: ${unavailable.map(i => i.name).join(', ')}. Remove it from your cart to order.`)
@@ -193,11 +231,12 @@ export const useCoffeeStore = defineStore('coffee', () => {
       isPaid: false,
       price: totalPrice,
       numFreeDrinks: numFreeDrinks,
+      notifySms: !!(notifySms && customerUid),
       createdAt: Date.now(), // Use timestamp for sorting
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
 
-    if (!isStoreOpen) {
+    if (!isStoreOpen.value) {
       alert("Sorry, the store just closed! We can't take new orders right now.");
       return;
     }
@@ -231,6 +270,13 @@ export const useCoffeeStore = defineStore('coffee', () => {
     const orderRef = doc(db, "orders", orderId);
 
     await updateDoc(orderRef, { status: newStatus });
+
+    // Text the customer if they asked; the server sends at most one text per order
+    if (newStatus === 'Ready') {
+      if (features.value.readyTexts) callApi('notify-ready', { orderId })
+        .then(({ sent }) => { if (sent) useToastStore().success('Texted the customer that their order is ready.') })
+        .catch(err => useToastStore().error("Couldn't text the customer", err.message))
+    }
   }
 
   const togglePayment = async (orderId) => {
@@ -252,5 +298,5 @@ export const useCoffeeStore = defineStore('coffee', () => {
       .sort((a,b) => a.createdAt - b.createdAt)
   })
 
-  return { menu, allDrinks, menuLoaded, modifierGroups, setModifierGroups, groupByKey, isOrderable, unorderableCartItems, addDrink, updateDrink, deleteDrink, seedDefaultMenu, orders, activeOrders, cart, isStoreOpen, listenToOrders, placeOrder, updateStatus, togglePayment, addToCart, removeFromCart, clearCart, computeItemPrice }
+  return { myOrders, listenToMyOrders, trackedOrder, trackOrder, menu, allDrinks, menuLoaded, modifierGroups, setModifierGroups, groupByKey, isOrderable, unorderableCartItems, addDrink, updateDrink, deleteDrink, seedDefaultMenu, orders, activeOrders, cart, isStoreOpen, features, listenToOrders, placeOrder, updateStatus, togglePayment, addToCart, removeFromCart, clearCart, computeItemPrice }
 })

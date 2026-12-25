@@ -10,14 +10,18 @@
     "format": "prettier --write --experimental-cli src/",
     "deploy:rules": "firebase deploy --only firestore:rules",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-coffeeshop",
-    "dev:emulators": "vite --mode emulators"
+    "dev:emulators": "vite --mode emulators",
+    "dev:api": "node scripts/dev-api.mjs",
+    "dev:api:emulators": "node scripts/dev-api.mjs --emulators"
   },
   "dependencies": {
     "autoprefixer": "^10.4.24",
     "firebase": "^12.8.0",
+    "firebase-admin": "^14.7.0",
     "pinia": "^3.0.4",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.1.18",
+    "twilio": "^6.4.1",
     "vue": "^3.5.27",
     "vue-router": "^4.6.4"
   },
