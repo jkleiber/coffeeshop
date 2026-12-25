@@ -3,8 +3,10 @@ import { ref, onMounted } from 'vue';
 import { db } from '../firebase';
 import { doc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useCoffeeStore } from '../stores/coffeeStore'
+import { useAuthStore } from '../stores/authStore'
 
 const store = useCoffeeStore()
+const authStore = useAuthStore()
 
 const nextStatus = (order) => {
     if (order.status === 'Received') store.updateStatus(order.id, 'Preparing')
@@ -28,6 +30,9 @@ const toggleStore = async () => {
         lastUpdated: serverTimestamp()
     });
 };
+
+// Admin switches for text features (the server checks them too)
+const setFeature = (key, value) => updateDoc(storeRef, { [key]: value, lastUpdated: serverTimestamp() });
 </script>
 
 <template>
@@ -39,6 +44,21 @@ const toggleStore = async () => {
             <button @click="toggleStore" :class="isOpen ? 'close-btn' : 'open-btn'">
                 {{ isOpen ? 'Close Shop 🔒' : 'Open Shop ☕' }}
             </button>
+        </div>
+
+        <div v-if="authStore.isAdmin" class="feature-switches">
+            <label>
+                <input type="checkbox" :checked="store.features.phoneSignIn"
+                    @change="setFeature('phoneSignIn', $event.target.checked)" />
+                <span><strong>Phone sign-in</strong>: customers can verify a number to track orders and earn drinks
+                    without an account</span>
+            </label>
+            <label>
+                <input type="checkbox" :checked="store.features.readyTexts"
+                    @change="setFeature('readyTexts', $event.target.checked)" />
+                <span><strong>Ready texts</strong>: text customers who opt in when their order is marked ready
+                    (needs an approved Twilio sender)</span>
+            </label>
         </div>
 
         <div class="header">
@@ -82,6 +102,30 @@ const toggleStore = async () => {
 </template>
 
 <style scoped>
+.feature-switches {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
+    color: #4b5563;
+}
+
+.feature-switches label {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    cursor: pointer;
+}
+
+.feature-switches input {
+    margin-top: 0.2rem;
+}
+
 .store-container {
     padding: 15px;
     background: #f3f4f6;

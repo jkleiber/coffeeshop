@@ -16,9 +16,17 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      // Customers can create orders and read their own
-      allow create: if true;
-      allow read: if true;
+      // Anyone with an order's id can follow it (the tracker for name-only guests)
+      allow get: if true;
+      // Listing orders: staff see all; customers only their own
+      allow list: if isEmployee()
+        || (request.auth != null && resource.data.user_id == request.auth.uid);
+
+      // Guests order without an account; signed-in customers only as themselves.
+      // Only the server marks an order as texted.
+      allow create: if (request.resource.data.get('user_id', null) == null
+          || (request.auth != null && request.resource.data.user_id == request.auth.uid))
+        && !('readyNotifiedAt' in request.resource.data);
 
       // Only Employees can update status or delete
       allow update, delete: if isEmployee();
@@ -34,17 +42,25 @@ service cloud.firestore {
       // Allow a user to create their profile only if they are logged in,
       // the document ID matches their new Auth UID, and they start as a customer.
       // Employee and admin roles are granted from the Firebase console.
+      // Phone numbers (and phone-only guest profiles) are only set by the server,
+      // after the number is verified with a texted code.
       allow create: if request.auth != null && request.auth.uid == userId
-        && request.resource.data.role == 'customer';
+        && request.resource.data.role == 'customer'
+        && !('phoneNumber' in request.resource.data)
+        && request.resource.data.get('guest', false) == false;
 
-      // Users can update their own profile (e.g. drinkCount) but not their role
+      // Users can update their own profile (e.g. drinkCount, or a phone guest adding
+      // an email) but not their role or phone number, and can't become a guest
       allow update: if request.auth.uid == userId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']);
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'phoneNumber'])
+        && request.resource.data.get('guest', false) in [false, resource.data.get('guest', false)];
     }
 
     match /settings/store {
       allow read: if true; // Everyone needs to know if they can order
-      allow update: if isEmployee();
+      // Staff open and close the shop; only admins flip the text features
+      allow update: if isAdmin()
+        || (isEmployee() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isOpen', 'lastUpdated']));
     }
 
     match /settings/modifiers {

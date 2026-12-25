@@ -4,6 +4,8 @@ import { useCoffeeStore } from '../stores/coffeeStore'
 import { useAuthStore } from '@/stores/authStore';
 import { NONE, SYRUP_KEY, TEMPS, describeModifier, groupOptions } from '@/modifiers';
 import { useToastStore } from '@/stores/toastStore';
+import PhoneVerify from '@/components/PhoneVerify.vue';
+import { formatPhone } from '@/api';
 
 const store = useCoffeeStore()
 const authStore = useAuthStore()
@@ -12,6 +14,10 @@ const cart = ref([])
 const customerFirstName = ref('')
 const customerLastName = ref('')
 const currentOrderId = ref(localStorage.getItem('activeOrderId') || null);
+// An order the customer clicked "Start New Order" on, so the tracker stops showing it
+const dismissedOrderId = ref(localStorage.getItem('dismissedOrderId') || null);
+const showPhoneSignup = ref(false)
+const notifySms = ref(true)
 const showModal = ref(false)
 const selectedItem = ref(null)
 
@@ -23,9 +29,11 @@ const closeOnEscape = (event) => {
 onMounted(() => window.addEventListener('keydown', closeOnEscape))
 onUnmounted(() => window.removeEventListener('keydown', closeOnEscape))
 
-onMounted(() => {
-    store.listenToOrders()
-})
+// Track this device's last order by id, and every order of a signed-in customer
+// (phone guests included), so the tracker comes back on any device
+onMounted(() => store.trackOrder(currentOrderId.value))
+watch(currentOrderId, (id) => store.trackOrder(id))
+watch(() => (authStore.isLoggedIn ? authStore.user?.uid : null), (uid) => store.listenToMyOrders(uid), { immediate: true })
 
 // Current configuration state
 const config = ref({
@@ -78,10 +86,28 @@ const confirmAndAdd = () => {
     showModal.value = false
 }
 
-// Computed property to find the user's active order to track status
+// The order to show in the tracker: this device's last order, otherwise the
+// signed-in customer's most recent unfinished one
 const myOrder = computed(() => {
-    return store.orders.find(o => o.id === currentOrderId.value)
+    const tracked = store.trackedOrder
+    if (tracked && tracked.id === currentOrderId.value && tracked.status !== 'Completed') return tracked
+    return store.myOrders.find(o => o.status !== 'Completed' && o.id !== dismissedOrderId.value) ?? null
 })
+
+const startNewOrder = () => {
+    if (myOrder.value) {
+        dismissedOrderId.value = myOrder.value.id
+        localStorage.setItem('dismissedOrderId', myOrder.value.id)
+    }
+    currentOrderId.value = null
+    localStorage.removeItem('activeOrderId')
+}
+
+const onPhoneVerified = () => {
+    showPhoneSignup.value = false
+    notifySms.value = true
+    toast.success(`Signed in with ${formatPhone(authStore.phoneNumber)}.` + (store.features.readyTexts ? " We'll text you when it's ready." : ''))
+}
 
 const submitOrder = async () => {
     if (store.cart.length === 0 || (!authStore.isLoggedIn && (!customerFirstName.value || !customerLastName.value))) return
@@ -97,7 +123,9 @@ const submitOrder = async () => {
 
     let id
     try {
-        id = await store.placeOrder(store.cart, customerName, customerUid)
+        id = await store.placeOrder(store.cart, customerName, customerUid, {
+            notifySms: store.features.readyTexts && notifySms.value && !!authStore.phoneNumber,
+        })
     } catch (err) {
         console.error('Order failed:', err)
         toast.error("Couldn't place your order", err.message)
@@ -142,7 +170,8 @@ const getStatusColor = (status) => {
                     <div class="step" :class="{ active: ['Ready'].includes(myOrder.status) }">3</div>
                 </div>
             </div>
-            <button @click="currentOrderId = null" class="btn-secondary">Start New Order</button>
+            <p v-if="myOrder.notifySms && myOrder.status !== 'Ready'" class="text-note">📱 We'll text you when it's ready.</p>
+            <button @click="startNewOrder" class="btn-secondary">Start New Order</button>
         </div>
 
         <div v-else>
@@ -229,9 +258,32 @@ const getStatusColor = (status) => {
                 <template v-if="!authStore.isLoggedIn">
                     <input v-model="customerFirstName" placeholder="First Name" class="input-name" />
                     <input v-model="customerLastName" placeholder="Last Name" class="input-name" />
+
+                    <div v-if="store.features.phoneSignIn" class="phone-box">
+                        <template v-if="!showPhoneSignup">
+                            <button type="button" class="btn-link" @click="showPhoneSignup = true">
+                                📱 Add your phone number
+                            </button>
+                            <p class="phone-pitch">{{ store.features.readyTexts ? 'Get a text when your drink is ready, track your order and earn free drinks, no account needed.' : 'Track your order and earn free drinks with just your number, no account needed.' }}</p>
+                        </template>
+                        <template v-else>
+                            <p class="phone-pitch">Enter your number and we'll text you a code.</p>
+                            <PhoneVerify :name="[customerFirstName, customerLastName].join(' ').trim()"
+                                submit-label="Verify" :after-verify="onPhoneVerified" />
+                        </template>
+                    </div>
+
                     <span><router-link to="/register">Register</router-link> or <router-link to="/login">sign
                             in</router-link> to get loyalty bonuses!</span>
                 </template>
+
+                <label v-else-if="store.features.readyTexts && authStore.phoneNumber" class="notify-toggle">
+                    <input type="checkbox" v-model="notifySms" />
+                    Text me at {{ formatPhone(authStore.phoneNumber) }} when it's ready
+                </label>
+                <p v-else-if="store.features.readyTexts && store.features.phoneSignIn && !authStore.isEmployee" class="phone-pitch">
+                    Want a text when it's ready? <router-link to="/profile">Add your phone number</router-link>.
+                </p>
 
                 <button @click="submitOrder" class="btn-primary" style="margin-top:1rem"
                     :disabled="store.unorderableCartItems.length > 0 || (!authStore.isLoggedIn && !(customerFirstName && customerLastName))">
@@ -357,6 +409,46 @@ const getStatusColor = (status) => {
     text-align: center;
     color: #888;
     margin-bottom: 20px;
+}
+
+.phone-box {
+    margin: 6px 0 14px;
+    padding: 12px;
+    border: 1px dashed #93c5fd;
+    border-radius: 10px;
+    background: #eff6ff;
+}
+
+.btn-link {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #2563eb;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.phone-pitch {
+    margin: 6px 0 0;
+    font-size: 0.85rem;
+    color: #4b5563;
+}
+
+.phone-box .phone-pitch:first-child {
+    margin: 0 0 10px;
+}
+
+.notify-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    cursor: pointer;
+}
+
+.text-note {
+    text-align: center;
+    color: #374151;
 }
 
 .cart-section {

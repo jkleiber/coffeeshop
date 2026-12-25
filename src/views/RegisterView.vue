@@ -5,6 +5,10 @@
                 <span class="emoji">🥤</span>
                 <h1>Register</h1>
                 <p>Create your account</p>
+                <p v-if="authStore.isGuest" class="guest-note">
+                    You're signed in with your phone. Your {{ authStore.drinkCount }} drink(s) and order history
+                    will stay with your new account.
+                </p>
             </div>
 
             <form @submit.prevent="handleRegister">
@@ -38,6 +42,10 @@
             </form>
 
             <p v-if="error" class="error-msg">{{ error }}</p>
+            <p v-if="!authStore.isGuest && coffeeStore.features.phoneSignIn" class="footer-text">
+                Ordered before with just your phone? After signing up, add your number on your profile to bring
+                those drinks over.
+            </p>
             <p class="footer-text">
                 Already have an account? <router-link to="/login">Sign In</router-link>
             </p>
@@ -48,9 +56,11 @@
 <script setup>
 import { ref } from 'vue';
 import { useAuthStore } from '../stores/authStore';
+import { useCoffeeStore } from '../stores/coffeeStore';
 
 const authStore = useAuthStore();
-const fullName = ref('');
+const coffeeStore = useCoffeeStore();
+const fullName = ref(authStore.isGuest ? authStore.userName : '');
 const email = ref('');
 const password = ref('');
 const confirmPassword = ref('');
@@ -82,6 +92,14 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
+.guest-note {
+    background: #fef3c7;
+    color: #92400e;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.85rem;
+}
+
 /* Container to center the card on the screen */
 .login-container {
     display: flex;
