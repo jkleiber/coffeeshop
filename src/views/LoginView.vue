@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/authStore'
+import { useToastStore, describeError } from '../stores/toastStore'
 import { useRouter } from 'vue-router'
 import router from '@/router'
 import { doc, getDoc } from 'firebase/firestore'
@@ -10,9 +11,22 @@ const email = ref('')
 const password = ref('')
 const error = ref('')
 const authStore = useAuthStore()
+const toast = useToastStore()
+const submitting = ref(false)
 
 const handleLogin = async () => {
-    await authStore.login(email.value, password.value);
+    error.value = ''
+    submitting.value = true
+    try {
+        await authStore.login(email.value, password.value);
+    } catch (err) {
+        console.error('Login failed:', err)
+        const { message, detail } = describeError(err)
+        error.value = message
+        toast.error('Login failed: ' + message, detail)
+    } finally {
+        submitting.value = false
+    }
 }
 </script>
 
@@ -35,8 +49,8 @@ const handleLogin = async () => {
                     <input type="password" v-model="password" placeholder="••••••••" required />
                 </div>
 
-                <button type="submit" :disabled="authStore.loading" class="login-btn">
-                    {{ authStore.loading ? 'Signing in...' : 'Sign In' }}
+                <button type="submit" :disabled="authStore.loading || submitting" class="login-btn">
+                    {{ authStore.loading || submitting ? 'Signing in...' : 'Sign In' }}
                 </button>
             </form>
 

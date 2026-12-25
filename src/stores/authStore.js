@@ -10,6 +10,7 @@ export const useAuthStore = defineStore('auth', () => {
   const userName = ref(null)
   const drinkCount = ref(0)
   const isEmployee = ref(false)
+  const isAdmin = ref(false)
   const isLoggedIn = ref(false)
   const loading = ref(true)
   const authInitialized = ref(null)
@@ -19,7 +20,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   const updateCurrentUser = (userDoc) => {
     if (userDoc) {
-      isEmployee.value = userDoc.exists() && userDoc.data().role === 'employee'
+      const role = userDoc.exists() ? userDoc.data().role : null
+      // Admins can do everything employees can, plus manage the menu
+      isAdmin.value = role === 'admin'
+      isEmployee.value = role === 'employee' || role === 'admin'
       isLoggedIn.value = userDoc.exists()
       userName.value = userDoc.data().name
       drinkCount.value = userDoc.data().drinkCount
@@ -27,6 +31,7 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = null
       userName.value = ""
       isEmployee.value = false
+      isAdmin.value = false
       isLoggedIn.value = false
     }
   }
@@ -100,11 +105,12 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const refreshUserAfterOrder = async () => {
-    if (isLoggedIn) {
+    // Guests have no user doc to refresh
+    if (isLoggedIn.value && user.value) {
       const userDoc = await getDoc(doc(db, "users", user.value.uid))
       updateCurrentUser(userDoc)
     }
   }
 
-  return { user, userName, isEmployee, isLoggedIn, loading, drinkCount, register, login, logout, initPromise, refreshUserAfterOrder }
+  return { user, userName, isEmployee, isAdmin, isLoggedIn, loading, drinkCount, register, login, logout, initPromise, refreshUserAfterOrder }
 })

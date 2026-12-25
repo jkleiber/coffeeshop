@@ -1,5 +1,6 @@
 <script setup>
 import { useAuthStore } from './stores/authStore'
+import ToastHost from './components/ToastHost.vue'
 const authStore = useAuthStore()
 </script>
 
@@ -11,6 +12,7 @@ const authStore = useAuthStore()
       <template v-if="authStore.isEmployee && authStore.isLoggedIn">
         <router-link to="/cashier" class="nav-btn" active-class="active">💵 Cashier</router-link>
         <router-link to="/kitchen" class="nav-btn" active-class="active">🔥 Kitchen</router-link>
+        <router-link v-if="authStore.isAdmin" to="/menu" class="nav-btn" active-class="active">📝 Menu</router-link>
       </template>
 
       <router-link v-if="authStore.isLoggedIn" to="/profile" class="nav-btn" active-class="active">
@@ -30,6 +32,8 @@ const authStore = useAuthStore()
         </transition>
       </router-view>
     </main>
+
+    <ToastHost />
   </div>
 </template>
 

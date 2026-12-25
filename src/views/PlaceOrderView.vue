@@ -1,10 +1,13 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useCoffeeStore } from '../stores/coffeeStore'
 import { useAuthStore } from '@/stores/authStore';
+import { NONE, SYRUP_KEY, TEMPS, describeModifier, groupOptions } from '@/modifiers';
+import { useToastStore } from '@/stores/toastStore';
 
 const store = useCoffeeStore()
 const authStore = useAuthStore()
+const toast = useToastStore()
 const cart = ref([])
 const customerFirstName = ref('')
 const customerLastName = ref('')
@@ -13,6 +16,13 @@ const showModal = ref(false)
 const selectedItem = ref(null)
 
 
+// Escape closes the customize popup without adding anything, like Cancel
+const closeOnEscape = (event) => {
+    if (event.key === 'Escape') showModal.value = false
+}
+onMounted(() => window.addEventListener('keydown', closeOnEscape))
+onUnmounted(() => window.removeEventListener('keydown', closeOnEscape))
+
 onMounted(() => {
     store.listenToOrders()
 })
@@ -20,22 +30,50 @@ onMounted(() => {
 // Current configuration state
 const config = ref({
     temp: 'hot',
-    milk: 'cow',
-    sweetness: 2
+    sweetness: 0
+})
+
+// Sweetness only applies once a syrup flavor is picked
+const DEFAULT_SWEETNESS = 2 // the most popular level
+const SWEETNESS_LABELS = { 2: 'Most popular', 4: 'Very sweet' }
+const hasSyrup = (customizations) => !!customizations[SYRUP_KEY] && customizations[SYRUP_KEY] !== NONE
+
+// Option groups offered for a drink: ones it allows that have at least one choice
+const offeredGroups = (item) =>
+    store.modifierGroups.filter(g => item.modifiers.includes(g.key) && g.choices.length > 0)
+
+// e.g. "hot | Oat Milk | Vanilla | Sweetness: 2"
+const describeCartItem = (item) => {
+    const c = item.customizations
+    const keys = store.modifierGroups.map(g => g.key).filter(k => k in c)
+    const parts = [c.temp, ...keys.map(k => describeModifier(c[k]))]
+    if (hasSyrup(c)) parts.push('Sweetness: ' + c.sweetness)
+    return parts.filter(Boolean).join(' | ')
+}
+
+watch(() => config.value[SYRUP_KEY], (syrup, previous) => {
+    if (!hasSyrup({ syrup })) config.value.sweetness = 0
+    else if (!hasSyrup({ syrup: previous })) config.value.sweetness = DEFAULT_SWEETNESS
 })
 
 const openCustomizer = (item) => {
+    if (item.status !== 'listed') return // sold out: visible but not orderable
     selectedItem.value = item
     // Reset defaults
-    config.value = { temp: 'hot', milk: 'cow', sweetness: 2 }
+    // Start at the first temperature the drink is served (hot when it offers both)
+    config.value = { temp: item.temps[0], sweetness: 0 }
+    // Start each option group this drink offers at its default (first) choice
+    offeredGroups(item).forEach(group => {
+        config.value[group.key] = groupOptions(group)[0].value
+    })
     showModal.value = true
 }
 
 const confirmAndAdd = () => {
-    const finalItem = {
-        ...selectedItem.value,
-        customizations: { ...config.value }
-    }
+    const { id, name, price, slow } = selectedItem.value
+    const customizations = { ...config.value }
+    if (!hasSyrup(customizations)) customizations.sweetness = 0
+    const finalItem = { id, name, price, slow, customizations }
     store.addToCart(finalItem) // You'll need to update your store action slightly
     showModal.value = false
 }
@@ -57,7 +95,14 @@ const submitOrder = async () => {
         customerName = customerFirstName.value + " " + customerLastName.value;
     }
 
-    const id = await store.placeOrder(store.cart, customerName, customerUid)
+    let id
+    try {
+        id = await store.placeOrder(store.cart, customerName, customerUid)
+    } catch (err) {
+        console.error('Order failed:', err)
+        toast.error("Couldn't place your order", err.message)
+        return
+    }
     if (id) {
         currentOrderId.value = id;
         // Store it so if they refresh the page, they don't lose their tracker
@@ -102,40 +147,51 @@ const getStatusColor = (status) => {
 
         <div v-else>
             <div class="menu-grid">
-                <div v-for="item in store.menu" :key="item.id" class="menu-item" @click="openCustomizer(item)">
-                    <span>{{ item.name }}</span>
+                <div v-for="item in store.menu" :key="item.id" class="menu-item"
+                    :class="{ 'sold-out': item.status === 'soldOut' }" @click="openCustomizer(item)"
+                    :aria-disabled="item.status === 'soldOut'">
+                    <span v-if="item.status === 'soldOut'" class="sold-out-badge">Sold out</span>
+                    <span class="menu-item-name">{{ item.name }}</span>
                     <span>${{ item.price.toFixed(2) }}</span>
+                    <p v-if="item.description" class="menu-item-description">{{ item.description }}</p>
+                    <span v-if="item.slow" class="slow-tag">🐢 Takes longer</span>
                 </div>
             </div>
+            <p v-if="store.menuLoaded && store.menu.length === 0" class="empty-menu">
+                No drinks are available right now.
+            </p>
 
-            <div v-if="showModal" class="modal-overlay">
+            <!-- Clicking the dimmed background cancels, the same as the Cancel button -->
+            <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
                 <div class="modal">
                     <h3>Customize your {{ selectedItem.name }}</h3>
 
                     <div class="option-group">
                         <label>Temperature</label>
-                        <div class="radio-toggle">
-                            <button @click="config.temp = 'hot'" :class="{ active: config.temp === 'hot' }">Hot</button>
-                            <button @click="config.temp = 'iced'" :class="{ active: config.temp === 'iced' }">Iced</button>
+                        <div v-if="selectedItem.temps.length > 1" class="radio-toggle">
+                            <button v-for="t in TEMPS.filter(t => selectedItem.temps.includes(t.value))" :key="t.value"
+                                @click="config.temp = t.value" :class="{ active: config.temp === t.value }">{{ t.label }}</button>
                         </div>
+                        <p v-else class="temp-only">Served {{ selectedItem.temps[0] }} only</p>
                     </div>
 
-                    <div v-if="selectedItem.name === 'Latte'" class="option-group">
-                        <label>Milk Type</label>
-                        <select v-model="config.milk">
-                            <option value="cow">Cow Milk</option>
-                            <option value="oat">Oat Milk</option>
+                    <div v-for="group in offeredGroups(selectedItem)" :key="group.key" class="option-group">
+                        <label>{{ group.label }}</label>
+                        <select v-model="config[group.key]">
+                            <option v-for="opt in groupOptions(group)" :key="opt.value" :value="opt.value">
+                                {{ opt.label }}
+                            </option>
                         </select>
                     </div>
 
-                    <div class="option-group">
+                    <div v-if="hasSyrup(config)" class="option-group">
                         <label>Sweetness Level</label>
                         <div class="button-grid">
                             <button v-for="level in [0, 1, 2, 3, 4]" :key="level" @click="config.sweetness = level"
                                 :class="{ active: config.sweetness === level }" type="button">
                                 {{ level }}
                                 <span class="level-label">
-                                    {{ level === 0 ? 'None' : level === 4 ? 'Max' : '' }}
+                                    {{ SWEETNESS_LABELS[level] ?? '' }}
                                 </span>
                             </button>
                         </div>
@@ -150,14 +206,13 @@ const getStatusColor = (status) => {
 
             <div class="cart-section" v-if="store.cart.length > 0">
                 <h3>Current Cart ({{ store.cart.length }})</h3>
-                <div v-for="(item, index) in store.cart" :key="index" class="cart-item">
+                <div v-for="(item, index) in store.cart" :key="index" class="cart-item"
+                    :class="{ 'cart-item-unavailable': !store.isOrderable(item.id) }">
                     <div class="item-info">
                         <strong>{{ item.name }}</strong>
-                        <div class="item-details">
-                            {{ item.customizations.temp }} |
-                            {{ item.name === 'Latte' ? item.customizations.milk + ' milk | ' : '' }}
-                            Sweetness: {{ item.customizations.sweetness }}
-                        </div>
+                        <span v-if="item.slow" class="slow-tag">🐢 Takes longer</span>
+                        <span v-if="!store.isOrderable(item.id)" class="unavailable-note">No longer available, please remove</span>
+                        <div class="item-details">{{ describeCartItem(item) }}</div>
                         <span class="item-price">${{ store.computeItemPrice(item, index, authStore?.drinkCount).toFixed(2)
                         }}</span>
                     </div>
@@ -179,7 +234,7 @@ const getStatusColor = (status) => {
                 </template>
 
                 <button @click="submitOrder" class="btn-primary" style="margin-top:1rem"
-                    :disabled="!authStore.isLoggedIn && !(customerFirstName && customerLastName)">
+                    :disabled="store.unorderableCartItems.length > 0 || (!authStore.isLoggedIn && !(customerFirstName && customerLastName))">
                     Place Order
                 </button>
             </div>
@@ -222,9 +277,86 @@ const getStatusColor = (status) => {
     transition: 0.2s;
 }
 
+.menu-item {
+    position: relative;
+}
+
+.menu-item.sold-out {
+    cursor: not-allowed;
+    background: #f3f4f6;
+    color: #9ca3af;
+}
+
+.menu-item.sold-out:active {
+    background: #f3f4f6;
+    transform: none;
+}
+
+.menu-item.sold-out .menu-item-name {
+    text-decoration: line-through;
+}
+
+.slow-tag {
+    display: inline-block;
+    margin-top: 8px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+}
+
+.cart-item .slow-tag {
+    margin: 0 0 0 8px;
+}
+
+.sold-out-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: #ef4444;
+    color: white;
+    font-size: 0.65rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.cart-item-unavailable {
+    background: #fef2f2;
+    outline: 1px solid #fca5a5;
+}
+
+.unavailable-note {
+    display: block;
+    color: #b91c1c;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.menu-item-name {
+    font-weight: bold;
+}
+
+.menu-item-description {
+    margin: 8px 0 0;
+    font-size: 0.85rem;
+    color: #666;
+    text-align: center;
+    line-height: 1.3;
+}
+
 .menu-item:active {
     background: #f0f0f0;
     transform: scale(0.98);
+}
+
+.empty-menu {
+    text-align: center;
+    color: #888;
+    margin-bottom: 20px;
 }
 
 .cart-section {
@@ -313,11 +445,67 @@ const getStatusColor = (status) => {
     border-radius: 15px;
     width: 90%;
     max-width: 400px;
+    /* Scroll inside the popup when a drink has many options or the screen is short */
+    max-height: 90vh;
+    overflow-y: auto;
+    box-sizing: border-box;
     color: #333;
 }
 
 .option-group {
     margin-bottom: 20px;
+}
+
+.option-group > label {
+    display: block;
+    font-weight: 600;
+}
+
+.option-group select {
+    width: 100%;
+    margin-top: 8px;
+    background: white;
+    cursor: pointer;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 25px;
+}
+
+.modal-actions button {
+    flex: 1;
+    padding: 12px;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.btn-cancel {
+    background: white;
+    color: #374151;
+    border: 1px solid #ccc;
+}
+
+.btn-cancel:hover {
+    background: #f3f4f6;
+}
+
+.btn-confirm {
+    background: #3b82f6;
+    color: white;
+    border: 1px solid #3b82f6;
+}
+
+.btn-confirm:hover {
+    background: #2563eb;
+    border-color: #2563eb;
+}
+
+.temp-only {
+    margin: 8px 0 0;
+    color: #555;
+    font-weight: 600;
 }
 
 .radio-toggle {
@@ -371,6 +559,9 @@ const getStatusColor = (status) => {
 }
 
 .level-label {
+    min-height: 1.5em;
+    text-align: center;
+    line-height: 1.2;
     font-size: 0.6rem;
     font-weight: normal;
     margin-top: 2px;
