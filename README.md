@@ -89,3 +89,23 @@ function runtime, so a dependency that would crash on Vercel crashes locally too
 
 In SMS dev mode every code is `123456` and texts are printed by `dev:api` instead
 of being sent. Dev mode refuses to run on Vercel production.
+
+## Password reset
+
+**Forgot password?** on the Login page goes to `/reset-password`, which emails a
+reset link through Firebase Auth. That's free on the Spark plan. The page always
+says "if there's an account…", so it never reveals whether an email is
+registered.
+
+Firebase console settings:
+
+1. **Authentication → Settings → Authorized domains:** add the site's domain (for
+   example `jcf-coffee.vercel.app`), so the email's continue button returns to the
+   site. Without it, the email is still sent, just without that button.
+2. **Optional, Authentication → Templates → Password reset:** set **Customize action
+   URL** to `https://<your-domain>/reset-password`. Reset links then open this
+   site's own page, which signs the customer in after the change. Without it, they
+   open Firebase's default page. The action URL applies to all of Firebase's email
+   templates, but the site only sends reset emails.
+
+The same Templates page sets the email's sender name and wording.

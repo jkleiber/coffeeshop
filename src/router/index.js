@@ -19,6 +19,8 @@ const routes = [
     meta: { requiresAdmin: true, requiresLogin: true }
   },
   { path: '/login', component: () => import('../views/LoginView.vue') },
+  // Request a reset link, or (with ?oobCode= from the email) choose a new password
+  { path: '/reset-password', component: () => import('../views/ResetPasswordView.vue') },
   {
     path: '/profile',
     name: 'Profile',

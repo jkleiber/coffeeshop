@@ -4,6 +4,7 @@ import { auth, db } from '../firebase'
 import {
   signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword,
   signInWithCustomToken, linkWithCredential, EmailAuthProvider,
+  sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset,
 } from 'firebase/auth'
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
 import router from '@/router'
@@ -141,6 +142,34 @@ export const useAuthStore = defineStore('auth', () => {
 
   // Signs in with a texted code, as a phone guest unless the number is on an account.
   // A new number needs a name (the server answers code 'name-required').
+  // Password reset. The email links back to /reset-password when the Firebase
+  // console's action URL points there; otherwise Firebase's own page handles it
+  // and its continue button returns to /login.
+  const requestPasswordReset = async (email) => {
+    const continueUrl = { url: `${window.location.origin}/login` }
+    try {
+      await sendPasswordResetEmail(auth, email, continueUrl)
+    } catch (err) {
+      // A site address not in Firebase's authorized domains can't be the
+      // continue link. Send the email without one rather than failing.
+      if (err.code === 'auth/unauthorized-continue-uri' || err.code === 'auth/invalid-continue-uri') {
+        await sendPasswordResetEmail(auth, email)
+      } else if (err.code !== 'auth/user-not-found') {
+        // Not saying whether an account exists keeps emails private
+        throw err
+      }
+    }
+  }
+
+  // The email the reset link is for; throws if the link is expired or used
+  const checkPasswordResetCode = (code) => verifyPasswordResetCode(auth, code)
+
+  const resetPassword = async (code, newPassword) => {
+    const email = await verifyPasswordResetCode(auth, code)
+    await confirmPasswordReset(auth, code, newPassword)
+    await login(email, newPassword)
+  }
+
   const signInWithPhone = async (phone, code, name) => {
     const { customToken } = await callApi('phone/verify', { phone, code, name })
     await signInWithCustomToken(auth, customToken)
@@ -164,5 +193,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { user, userName, isEmployee, isAdmin, isGuest, phoneNumber, reloadProfile, sendPhoneCode, signInWithPhone, linkPhone, isLoggedIn, loading, drinkCount, register, login, logout, initPromise, refreshUserAfterOrder }
+  return { requestPasswordReset, checkPasswordResetCode, resetPassword, user, userName, isEmployee, isAdmin, isGuest, phoneNumber, reloadProfile, sendPhoneCode, signInWithPhone, linkPhone, isLoggedIn, loading, drinkCount, register, login, logout, initPromise, refreshUserAfterOrder }
 })

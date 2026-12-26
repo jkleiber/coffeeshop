@@ -35,6 +35,9 @@ const FIREBASE_MESSAGES = {
   'auth/unauthorized-domain': 'This site address is not allowed to sign in. Add it under Authentication → Settings → Authorized domains in the Firebase console.',
   'auth/email-already-in-use': 'An account with that email already exists.',
   'auth/weak-password': 'Password must be at least 6 characters.',
+  'auth/expired-action-code': 'This reset link expired. Request a new one.',
+  'auth/invalid-action-code': 'This reset link is not valid or was already used. Request a new one.',
+  'auth/missing-email': 'Enter your email address.',
   'permission-denied': 'Firebase refused this request (security rules).',
 }
 
