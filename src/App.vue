@@ -18,7 +18,7 @@ import AppNav from './components/AppNav.vue'
     <footer class="site-footer">
       <router-link to="/privacy">Privacy Policy</router-link>
       <span aria-hidden="true">·</span>
-      <router-link to="/terms">Terms and Conditions</router-link>
+      <router-link to="/terms">Terms &amp; Conditions</router-link>
     </footer>
 
     <ToastHost />

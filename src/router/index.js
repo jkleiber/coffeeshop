@@ -48,6 +48,8 @@ router.beforeEach(async (to, from, next) => {
 
   if (to.meta.requiresAdmin && !authStore.isAdmin) {
     next(authStore.isLoggedIn ? '/profile' : '/login')
+  } else if (to.meta.requiresLogin && !authStore.isLoggedIn) {
+    next('/login')
   } else if (to.meta.requiresEmployee && !authStore.isEmployee) {
     next('/login') // Redirect if not an employee
   } else if (isLoginPage && (authStore.isEmployee || authStore.isLoggedIn)) {

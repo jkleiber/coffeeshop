@@ -286,7 +286,7 @@ const getStatusColor = (status) => {
                     </label>
                     <p class="sms-terms">
                         One text per order from JCF Coffee. Msg &amp; data rates may apply. Reply STOP to opt out,
-                        HELP for help. <router-link to="/terms">Terms and Conditions</router-link> ·
+                        HELP for help. <router-link to="/terms">Terms &amp; Conditions</router-link> ·
                         <router-link to="/privacy">Privacy Policy</router-link>
                     </p>
                 </div>

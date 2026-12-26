@@ -13,6 +13,7 @@ const modules = {
   'phone/start': () => import('./phone/start.js'),
   'phone/verify': () => import('./phone/verify.js'),
   'notify-ready': () => import('./notify-ready.js'),
+  'account/delete': () => import('./account/delete.js'),
 }
 
 export default async function health(req, res) {

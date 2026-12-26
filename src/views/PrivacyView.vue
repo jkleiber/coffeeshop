@@ -39,10 +39,13 @@ onUnmounted(() => { document.title = 'JCF Coffee' })
         <p>JCF Coffee uses Twilio to send texts and Google Firebase to store accounts and orders. They handle your
             information only to provide those services to us.</p>
 
-        <h2>Removing your information</h2>
-        <p>To have your account or phone number removed, ask us at the counter.</p>
+        <h2>Deleting your account</h2>
+        <p>You can delete your account at any time: sign in, open your <router-link to="/profile">Profile</router-link>
+            and choose "Delete account". That removes your name, email address, phone number, SMS opt-in and
+            loyalty points. Orders you placed stay in our records without your name or any link to you.</p>
+        <p>To stop texts without deleting your account, reply STOP to any text.</p>
 
-        <p class="back"><router-link to="/terms">Terms and Conditions</router-link> ·
+        <p class="back"><router-link to="/terms">Terms &amp; Conditions</router-link> ·
             <router-link to="/">Back to ordering</router-link></p>
     </div>
 </template>

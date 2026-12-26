@@ -137,6 +137,15 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Deletes the signed-in customer's account on the server, then signs out here
+  const deleteAccount = async () => {
+    const result = await callApi('account/delete')
+    localStorage.removeItem('activeOrderId')
+    localStorage.removeItem('dismissedOrderId')
+    await logout()
+    return result
+  }
+
   // Texts a verification code; returns the number in +1... form
   const sendPhoneCode = async (phone) => (await callApi('phone/start', { phone })).phone
 
@@ -193,5 +202,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { requestPasswordReset, checkPasswordResetCode, resetPassword, user, userName, isEmployee, isAdmin, isGuest, phoneNumber, reloadProfile, sendPhoneCode, signInWithPhone, linkPhone, isLoggedIn, loading, drinkCount, register, login, logout, initPromise, refreshUserAfterOrder }
+  return { deleteAccount, requestPasswordReset, checkPasswordResetCode, resetPassword, user, userName, isEmployee, isAdmin, isGuest, phoneNumber, reloadProfile, sendPhoneCode, signInWithPhone, linkPhone, isLoggedIn, loading, drinkCount, register, login, logout, initPromise, refreshUserAfterOrder }
 })

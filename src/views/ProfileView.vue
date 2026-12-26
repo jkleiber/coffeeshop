@@ -72,6 +72,25 @@
                 </button>
             </div>
 
+            <div v-if="!authStore.isEmployee" class="delete-account">
+                <button v-if="!confirmingDelete" type="button" class="link-btn danger" @click="confirmingDelete = true">
+                    Delete account
+                </button>
+                <div v-else class="delete-confirm" role="alertdialog" aria-labelledby="delete-title">
+                    <p id="delete-title"><strong>Delete your account?</strong></p>
+                    <p>This removes your name, email, phone number and loyalty points, and signs you out. Orders you
+                        placed stay in the shop's records without your name. This can't be undone.</p>
+                    <div class="delete-buttons">
+                        <button type="button" class="secondary-btn" :disabled="deleting" @click="confirmingDelete = false">
+                            Cancel
+                        </button>
+                        <button type="button" class="logout-btn" :disabled="deleting" @click="deleteAccount">
+                            {{ deleting ? 'Deleting…' : 'Delete my account' }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <p v-if="message" class="success-msg">{{ message }}</p>
         </div>
     </div>
@@ -91,6 +110,19 @@ const message = ref('')
 const coffeeStore = useCoffeeStore()
 const toast = useToastStore()
 const addingPhone = ref(false)
+const confirmingDelete = ref(false)
+const deleting = ref(false)
+
+const deleteAccount = async () => {
+    deleting.value = true
+    try {
+        await authStore.deleteAccount()
+        toast.success('Your account was deleted.')
+    } catch (err) {
+        toast.error("Couldn't delete your account", err.message)
+        deleting.value = false
+    }
+}
 
 watch(() => authStore.user?.uid, (uid) => coffeeStore.listenToMyOrders(uid), { immediate: true })
 const pastOrders = computed(() => coffeeStore.myOrders.slice(0, 10))
@@ -253,6 +285,34 @@ const currentProgress = computed(() => authStore.drinkCount % 6);
     padding: 12px;
     border-radius: 8px;
     cursor: pointer;
+}
+
+.delete-account {
+    margin-top: 1.5rem;
+}
+
+.link-btn.danger {
+    color: #dc2626;
+}
+
+.delete-confirm {
+    text-align: left;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    padding: 1rem;
+    font-size: 0.9rem;
+    color: #374151;
+}
+
+.delete-confirm p {
+    margin: 0 0 0.75rem;
+}
+
+.delete-buttons {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
 }
 
 .secondary-btn {

@@ -90,6 +90,17 @@ function runtime, so a dependency that would crash on Vercel crashes locally too
 In SMS dev mode every code is `123456` and texts are printed by `dev:api` instead
 of being sent. Dev mode refuses to run on Vercel production.
 
+## Deleting an account
+
+Customers can delete their own account from **Profile → Delete account**. The
+`POST /api/account/delete` function removes their user doc and Firebase Auth user
+and keeps their orders with the name replaced by "Deleted customer" and no link
+to the account. It needs `FIREBASE_SERVICE_ACCOUNT`. Staff accounts can't be
+deleted this way; remove those from the Firebase console.
+
+The privacy policy (`/privacy`) and terms (`/terms`) describe this, the SMS
+program and the opt-in. Keep them in sync with what the app does.
+
 ## Password reset
 
 **Forgot password?** on the Login page goes to `/reset-password`, which emails a
