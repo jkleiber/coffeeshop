@@ -2,8 +2,7 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/authStore'
-
-const BRAND = 'JCF Coffee'
+import { brand } from '../brand'
 
 const authStore = useAuthStore()
 const route = useRoute()
@@ -59,7 +58,7 @@ const signOut = () => {
 <template>
     <header class="site-header">
         <nav class="bar" aria-label="Main">
-            <router-link to="/" class="brand">{{ BRAND }}</router-link>
+            <router-link to="/" class="brand">{{ brand.name }}</router-link>
 
             <!-- Wide screens: links inline -->
             <div class="inline-links">

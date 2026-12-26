@@ -2,6 +2,24 @@
 
 This template should help get you started developing with Vue 3 in Vite.
 
+## Make it yours
+
+Each café or church runs its own copy: its own Firebase project, its own Vercel
+project, and its own brand. The brand comes from these variables, set in `.env`
+for local work and in Vercel → Settings → Environment Variables for the live
+site (they're read at build time, so redeploy after changing them):
+
+| Variable | Example | Used for |
+| --- | --- | --- |
+| `VITE_BRAND_NAME` | `Grace Café` | Nav, page titles, the closed banner, the checkout text opt-in, ready texts, privacy policy and terms. Defaults to "Coffee Shop". |
+| `VITE_BRAND_OPERATOR` | `Grace Community Church` | Optional. Shown on the legal pages as "Grace Café is run by Grace Community Church". |
+| `VITE_BRAND_CONTACT` | `cafe@example.org` | Optional. Email or phone for questions and HELP on the legal pages. Without it they say "ask us at the counter". |
+
+`.env.example` lists every variable the app reads. The name in texts and on the
+legal pages should match the brand you register with your SMS provider.
+
+To change the tab icon, edit the emoji in `index.html`'s `<link rel="icon">`.
+
 ## Recommended IDE Setup
 
 [VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).

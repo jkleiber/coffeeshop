@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/authStore'
+import { pageTitle } from '../brand'
 
 const routes = [
   { path: '/', component: () => import('../views/PlaceOrderView.vue') },
@@ -18,8 +19,8 @@ const routes = [
     component: () => import('../views/MenuAdminView.vue'),
     meta: { requiresAdmin: true, requiresLogin: true }
   },
-  { path: '/privacy', component: () => import('../views/PrivacyView.vue') },
-  { path: '/terms', component: () => import('../views/TermsView.vue') },
+  { path: '/privacy', component: () => import('../views/PrivacyView.vue'), meta: { title: 'Privacy Policy' } },
+  { path: '/terms', component: () => import('../views/TermsView.vue'), meta: { title: 'Terms & Conditions' } },
   { path: '/login', component: () => import('../views/LoginView.vue') },
   // Request a reset link, or (with ?oobCode= from the email) choose a new password
   { path: '/reset-password', component: () => import('../views/ResetPasswordView.vue') },
@@ -59,5 +60,7 @@ router.beforeEach(async (to, from, next) => {
     next()
   }
 })
+
+router.afterEach((to) => { document.title = pageTitle(to.meta.title) })
 
 export default router
