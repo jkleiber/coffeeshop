@@ -55,3 +55,7 @@ select {
     border: 1px solid #d1d5db;
     border-radius: 6px;
 }
+/* The mobile nav menu is open: keep the page behind it still */
+body.nav-open {
+    overflow: hidden;
+}
