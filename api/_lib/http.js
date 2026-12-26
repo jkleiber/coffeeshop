@@ -1,4 +1,4 @@
-import { adminAuth, db } from './firebaseAdmin.js'
+import { adminAuth, db, ConfigError } from './firebaseAdmin.js'
 
 export class HttpError extends Error {
   constructor(status, message, code) {
@@ -16,6 +16,11 @@ export const handle = (fn) => async (req, res) => {
     res.status(200).json(await fn(body, req))
   } catch (err) {
     if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, code: err.code })
+    if (err instanceof ConfigError) {
+      // Names the missing or broken setting, never its value
+      console.error('Server configuration:', err.message)
+      return res.status(500).json({ error: 'The server is not set up yet.', code: 'server-misconfigured', detail: err.message })
+    }
     console.error(err)
     res.status(500).json({ error: 'Something went wrong on the server.' })
   }
@@ -30,14 +35,14 @@ export const getCaller = async (req, { required = true } = {}) => {
     return null
   }
   try {
-    return await adminAuth.verifyIdToken(token)
+    return await adminAuth().verifyIdToken(token)
   } catch {
     throw new HttpError(401, 'Your session expired. Sign in again.', 'unauthenticated')
   }
 }
 
 export const getUserDoc = async (uid) => {
-  const snap = await db.collection('users').doc(uid).get()
+  const snap = await db().collection('users').doc(uid).get()
   return snap.exists ? snap.data() : null
 }
 

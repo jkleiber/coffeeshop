@@ -10,6 +10,7 @@
 // emulators, so a deploy pointed at live data can never accept the fixed code.
 import twilio from 'twilio'
 import { HttpError } from './http.js'
+import { ConfigError } from './firebaseAdmin.js'
 
 export const DEV_CODE = '123456'
 
@@ -22,13 +23,17 @@ let client = null
 const getClient = () => {
   if (!client) {
     const { TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN } = process.env
-    if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN) throw new Error('Twilio credentials are not set')
+    if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN) throw new ConfigError('TWILIO_ACCOUNT_SID or TWILIO_AUTH_TOKEN is not set on this deployment')
     client = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
   }
   return client
 }
 
-const verifyService = () => getClient().verify.v2.services(process.env.TWILIO_VERIFY_SERVICE_SID)
+const verifyService = () => {
+  const sid = process.env.TWILIO_VERIFY_SERVICE_SID
+  if (!sid?.startsWith('VA')) throw new ConfigError('TWILIO_VERIFY_SERVICE_SID is not set (it starts with VA)')
+  return getClient().verify.v2.services(sid)
+}
 
 export const sendCode = async (phone) => {
   if (devMode) {
@@ -67,7 +72,7 @@ export const sendText = async (phone, body) => {
     return
   }
   const from = process.env.TWILIO_FROM
-  if (!from) throw new Error('TWILIO_FROM is not set')
+  if (!from) throw new ConfigError('TWILIO_FROM is not set on this deployment')
   const sender = from.startsWith('MG') ? { messagingServiceSid: from } : { from }
   await getClient().messages.create({ to: phone, body, ...sender })
 }
