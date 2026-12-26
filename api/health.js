@@ -18,6 +18,7 @@ const modules = {
   'phone/verify': () => import('./phone/verify.js'),
   'notify-ready': () => import('./notify-ready.js'),
   'account/delete': () => import('./account/delete.js'),
+  'account/claim-order': () => import('./account/claim-order.js'),
   'push/subscribe': () => import('./push/subscribe.js'),
   'push/unsubscribe': () => import('./push/unsubscribe.js'),
 }

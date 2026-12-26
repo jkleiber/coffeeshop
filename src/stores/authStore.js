@@ -9,6 +9,7 @@ import {
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
 import router from '@/router'
 import { callApi } from '@/api'
+import { useToastStore } from './toastStore'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)
@@ -100,14 +101,32 @@ export const useAuthStore = defineStore('auth', () => {
         drinkCount: 0
       });
   
-      // 3. Update local state and redirect
+      // 3. Update local state, count the order they just placed, and redirect
       await reloadProfile();
+      await claimDeviceOrder();
 
       router.push('/profile');
     } catch (err) {
       throw new Error(err.message);
     }
   };
+
+  // The guest order this device is waiting on counts toward the account that
+  // signs in or registers here (see api/account/claim-order.js). Best effort:
+  // signing in still works if it can't be added.
+  const claimDeviceOrder = async () => {
+    const orderId = localStorage.getItem('activeOrderId')
+    if (!orderId) return
+    try {
+      const { claimed, drinks } = await callApi('account/claim-order', { orderId })
+      if (claimed) {
+        await reloadProfile()
+        useToastStore().success(`Your order counted: ${drinks} drink${drinks === 1 ? '' : 's'} added to your punch card.`)
+      }
+    } catch (err) {
+      if (!['order-taken', 'order-too-old', 'not-found'].includes(err.code)) console.warn('Could not add your order:', err.message)
+    }
+  }
 
   const login = async (email, password) => {
     try {
@@ -116,6 +135,7 @@ export const useAuthStore = defineStore('auth', () => {
         // 1. Check firestore for employee status to keep state fresh.
         const userDoc = await getDoc(doc(db, "users", userCredential.user.uid))
         updateCurrentUser(userDoc)
+        await claimDeviceOrder()
     
         // 2. NOW push the route. Doing it here ensures the state is ready.
         await router.push('/profile')
@@ -183,6 +203,7 @@ export const useAuthStore = defineStore('auth', () => {
     const { customToken } = await callApi('phone/verify', { phone, code, name })
     await signInWithCustomToken(auth, customToken)
     await reloadProfile()
+    await claimDeviceOrder()
   }
 
   // Adds a verified number to the signed-in account. Drinks ordered as a phone
