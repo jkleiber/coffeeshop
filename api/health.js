@@ -1,0 +1,45 @@
+// GET /api/health — reports whether the server pieces load and which settings
+// are present (yes/no only, never values). Imports everything dynamically so a
+// failure is reported here instead of crashing this function too.
+const settings = [
+  'FIREBASE_SERVICE_ACCOUNT', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN',
+  'TWILIO_VERIFY_SERVICE_SID', 'TWILIO_FROM', 'SMS_DEV_MODE',
+]
+const modules = {
+  'firebase-admin': () => import('firebase-admin/app'),
+  twilio: () => import('twilio'),
+  firebaseAdmin: () => import('./_lib/firebaseAdmin.js'),
+  sms: () => import('./_lib/sms.js'),
+  'phone/start': () => import('./phone/start.js'),
+  'phone/verify': () => import('./phone/verify.js'),
+  'notify-ready': () => import('./notify-ready.js'),
+}
+
+export default async function health(req, res) {
+  const loaded = {}
+  for (const [name, load] of Object.entries(modules)) {
+    try {
+      await load()
+      loaded[name] = 'ok'
+    } catch (err) {
+      loaded[name] = `${err.code ? err.code + ': ' : ''}${err.message}`.slice(0, 300)
+    }
+  }
+  let firebase = 'not checked'
+  if (loaded.firebaseAdmin === 'ok') {
+    try {
+      const { db } = await import('./_lib/firebaseAdmin.js')
+      await db().collection('settings').doc('store').get()
+      firebase = 'ok'
+    } catch (err) {
+      firebase = err.message.slice(0, 300)
+    }
+  }
+  res.setHeader('Cache-Control', 'no-store')
+  res.status(200).json({
+    node: process.version,
+    modules: loaded,
+    firebase,
+    settings: Object.fromEntries(settings.map((k) => [k, !!process.env[k]])),
+  })
+}
