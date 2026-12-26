@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { brand } from '../brand'
 import { pushSupported, pushPermission, pushOrderIds, enablePush, disablePush } from '../push'
 import { useToastStore } from '../stores/toastStore'
+import { useAuthStore } from '../stores/authStore'
 
 const props = defineProps({
     order: { type: Object, required: true },
@@ -13,6 +14,14 @@ const props = defineProps({
 })
 const emit = defineEmits(['new-order'])
 const toast = useToastStore()
+const authStore = useAuthStore()
+
+// Rewards nudge for guests: buy 5, get the 6th free (see computeItemPrice)
+const REWARD_EVERY = 6
+const drinks = computed(() => props.order.items?.length ?? 0)
+const showRewards = computed(() => !authStore.isLoggedIn && drinks.value > 0)
+const stamped = computed(() => Math.min(drinks.value, REWARD_EVERY - 1))
+const drinksLabel = computed(() => (drinks.value === 1 ? 'this drink counts' : `these ${drinks.value} drinks count`))
 
 const STEPS = [
     { status: 'Received', label: 'Received' },
@@ -101,7 +110,7 @@ watch(isReady, (ready, was) => { if (ready && was === false) navigator.vibrate?.
                 </li>
             </ul>
 
-            <div v-if="!isReady" class="notify">
+            <div v-if="!isReady && (pushSupported || order.notifySms)" class="notify">
                 <template v-if="pushSupported">
                     <div v-if="notifying" class="notify-on">
                         <span>We'll send a notification to this device when it's ready.</span>
@@ -124,6 +133,27 @@ watch(isReady, (ready, was) => { if (ready && was === false) navigator.vibrate?.
                 </template>
                 <p v-if="order.notifySms" class="notify-note">We'll also text you when it's ready.</p>
             </div>
+        </div>
+
+        <div v-if="showRewards" class="rewards">
+            <p class="rewards-tag">Rewards</p>
+            <h4 class="rewards-title">Start earning free drinks</h4>
+            <p class="rewards-text">Buy 5, get the 6th free. Create an account now and {{ drinksLabel }} toward
+                your first free one.</p>
+            <div class="punch" :aria-label="`${stamped} of 5 stamps after this order`" role="img">
+                <span v-for="i in REWARD_EVERY" :key="i" class="slot"
+                    :class="{ stamped: i <= stamped, free: i === REWARD_EVERY }" aria-hidden="true">
+                    <svg v-if="i <= stamped" viewBox="0 0 24 24" width="14" height="14">
+                        <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3"
+                            stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <template v-else-if="i === REWARD_EVERY">Free</template>
+                </span>
+            </div>
+            <router-link class="rewards-btn" :to="{ path: '/register', query: { name: order.customerName, redirect: '/' } }">
+                Create an account
+            </router-link>
+            <p class="rewards-alt">Already have one? <router-link :to="{ path: '/login', query: { redirect: '/' } }">Sign in</router-link> and it counts too.</p>
         </div>
 
         <button type="button" class="new-order-btn" @click="emit('new-order')">Start a new order</button>
@@ -360,6 +390,98 @@ watch(isReady, (ready, was) => { if (ready && was === false) navigator.vibrate?.
     font-weight: 600;
     text-decoration: underline;
     cursor: pointer;
+}
+
+/* Rewards nudge for guests */
+.rewards {
+    margin-top: 1rem;
+    padding: 1.25rem;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #eff6ff, #eef2ff);
+    border: 1px solid #dbeafe;
+    text-align: center;
+}
+
+.rewards-tag {
+    display: inline-block;
+    margin: 0;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.rewards-title {
+    margin: 0.5rem 0 0.25rem;
+    font-size: 1.15rem;
+    color: #111827;
+}
+
+.rewards-text {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #4b5563;
+}
+
+.punch {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 1rem 0;
+}
+
+.slot {
+    width: 34px;
+    height: 34px;
+    box-sizing: border-box;
+    border-radius: 10px;
+    border: 2px dashed #bfdbfe;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 0.6rem;
+    font-weight: 700;
+}
+
+.slot.stamped {
+    border: none;
+    background: #3b82f6;
+}
+
+.slot.free {
+    border-color: #fbbf24;
+    color: #b45309;
+}
+
+.rewards-btn {
+    display: block;
+    padding: 12px;
+    border-radius: 10px;
+    background: #3b82f6;
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.rewards-btn:hover {
+    background: #2563eb;
+}
+
+.rewards-alt {
+    margin: 10px 0 0;
+    font-size: 0.85rem;
+    color: #6b7280;
+}
+
+.rewards-alt a {
+    color: #1d4ed8;
+    font-weight: 600;
 }
 
 .new-order-btn {

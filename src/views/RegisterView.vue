@@ -9,6 +9,9 @@
                     You're signed in with your phone. Your {{ authStore.drinkCount }} drink(s) and order history
                     will stay with your new account.
                 </p>
+                <p v-else-if="hasOrder" class="guest-note order-note">
+                    The order you just placed will count toward your first free drink.
+                </p>
             </div>
 
             <form @submit.prevent="handleRegister">
@@ -47,7 +50,7 @@
                 those drinks over.
             </p>
             <p class="footer-text">
-                Already have an account? <router-link to="/login">Sign In</router-link>
+                Already have an account? <router-link :to="{ path: '/login', query: route.query.redirect ? { redirect: route.query.redirect } : {} }">Sign In</router-link>
             </p>
         </div>
     </div>
@@ -55,12 +58,17 @@
   
 <script setup>
 import { ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
 import { useCoffeeStore } from '../stores/coffeeStore';
 
 const authStore = useAuthStore();
 const coffeeStore = useCoffeeStore();
-const fullName = ref(authStore.isGuest ? authStore.userName : '');
+// Phone guests keep their name; the rewards nudge on the order page passes the order's name
+const route = useRoute();
+const fromOrder = typeof route.query.name === 'string' ? route.query.name.slice(0, 80) : '';
+const fullName = ref(authStore.isGuest ? authStore.userName : fromOrder);
+const hasOrder = !!fromOrder && !!localStorage.getItem('activeOrderId');
 const email = ref('');
 const password = ref('');
 const confirmPassword = ref('');
@@ -92,6 +100,11 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
+.guest-note.order-note {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
 .guest-note {
     background: #fef3c7;
     color: #92400e;
