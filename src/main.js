@@ -4,6 +4,7 @@ import App from './App.vue'
 import router from './router' // Import the router file we created earlier
 import './assets/main.css'
 import { useToastStore, describeError } from './stores/toastStore'
+import { listenToBrand } from './brand'
 
 const app = createApp(App)
 
@@ -20,4 +21,5 @@ const reportError = (err) => {
 app.config.errorHandler = (err) => reportError(err)
 window.addEventListener('unhandledrejection', (event) => reportError(event.reason))
 
+listenToBrand()
 app.mount('#app')

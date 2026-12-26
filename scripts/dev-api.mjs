@@ -8,6 +8,14 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { existsSync } from 'node:fs'
 
+// Like Vercel, give the functions the project's variables (e.g. VITE_BRAND_NAME).
+// Variables already set in the shell win, and .env.local wins over .env.
+const rootDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+for (const file of ['.env.local', '.env']) {
+  const envPath = path.join(rootDir, file)
+  if (existsSync(envPath)) process.loadEnvFile(envPath)
+}
+
 if (process.argv.includes('--emulators')) {
   process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
   process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099'
