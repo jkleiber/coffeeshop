@@ -150,6 +150,8 @@ const signOut = () => {
 .menu-btn {
     width: 44px;
     height: 44px;
+    /* The site-wide button padding (main.css) squeezed the icon off-center */
+    padding: 0;
     display: grid;
     place-items: center;
     background: none;
