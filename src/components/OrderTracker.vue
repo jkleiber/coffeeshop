@@ -150,10 +150,10 @@ watch(isReady, (ready, was) => { if (ready && was === false) navigator.vibrate?.
                     <template v-else-if="i === REWARD_EVERY">Free</template>
                 </span>
             </div>
-            <router-link class="rewards-btn" :to="{ path: '/register', query: { name: order.customerName } }">
+            <router-link class="rewards-btn" :to="{ path: '/register', query: { name: order.customerName, redirect: '/' } }">
                 Create an account
             </router-link>
-            <p class="rewards-alt">Already have one? <router-link to="/login">Sign in</router-link> and it counts too.</p>
+            <p class="rewards-alt">Already have one? <router-link :to="{ path: '/login', query: { redirect: '/' } }">Sign in</router-link> and it counts too.</p>
         </div>
 
         <button type="button" class="new-order-btn" @click="emit('new-order')">Start a new order</button>

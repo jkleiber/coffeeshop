@@ -105,7 +105,7 @@ export const useAuthStore = defineStore('auth', () => {
       await reloadProfile();
       await claimDeviceOrder();
 
-      router.push('/profile');
+      await router.push(nextRoute());
     } catch (err) {
       throw new Error(err.message);
     }
@@ -114,17 +114,28 @@ export const useAuthStore = defineStore('auth', () => {
   // The guest order this device is waiting on counts toward the account that
   // signs in or registers here (see api/account/claim-order.js). Best effort:
   // signing in still works if it can't be added.
+  // Where to go after signing in: ?redirect=/somewhere (same-site paths only),
+  // e.g. back to the order tracker from its rewards card; else the profile.
+  const nextRoute = () => {
+    const r = router.currentRoute.value.query.redirect
+    return typeof r === 'string' && /^\/(?![\/\\])/.test(r) ? r : '/profile'
+  }
+
   const claimDeviceOrder = async () => {
     const orderId = localStorage.getItem('activeOrderId')
     if (!orderId) return
     try {
-      const { claimed, drinks } = await callApi('account/claim-order', { orderId })
+      const { claimed, drinks, reason } = await callApi('account/claim-order', { orderId })
       if (claimed) {
         await reloadProfile()
         useToastStore().success(`Your order counted: ${drinks} drink${drinks === 1 ? '' : 's'} added to your punch card.`)
+      } else if (reason === 'staff') {
+        useToastStore().show("Staff accounts don't earn rewards, so this order wasn't added.")
       }
     } catch (err) {
-      if (!['order-taken', 'order-too-old', 'not-found'].includes(err.code)) console.warn('Could not add your order:', err.message)
+      if (['order-taken', 'order-too-old', 'not-found'].includes(err.code)) return
+      console.warn('Could not add your order:', err)
+      useToastStore().error("We couldn't add your order to your punch card.", err.message)
     }
   }
 
@@ -138,7 +149,7 @@ export const useAuthStore = defineStore('auth', () => {
         await claimDeviceOrder()
     
         // 2. NOW push the route. Doing it here ensures the state is ready.
-        await router.push('/profile')
+        await router.push(nextRoute())
         
       } catch (err) {
         throw err
@@ -223,5 +234,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { deleteAccount, requestPasswordReset, checkPasswordResetCode, resetPassword, user, userName, isEmployee, isAdmin, isGuest, phoneNumber, reloadProfile, sendPhoneCode, signInWithPhone, linkPhone, isLoggedIn, loading, drinkCount, register, login, logout, initPromise, refreshUserAfterOrder }
+  return { nextRoute, deleteAccount, requestPasswordReset, checkPasswordResetCode, resetPassword, user, userName, isEmployee, isAdmin, isGuest, phoneNumber, reloadProfile, sendPhoneCode, signInWithPhone, linkPhone, isLoggedIn, loading, drinkCount, register, login, logout, initPromise, refreshUserAfterOrder }
 })

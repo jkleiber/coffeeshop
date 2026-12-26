@@ -68,7 +68,7 @@ const handleLogin = async () => {
             <div class="phone-signin">
                 <h3>Sign in with your phone</h3>
                 <p>Track your order and see your punch card with just your number.</p>
-                <PhoneVerify submit-label="Sign In" :after-verify="() => router.push('/profile')" />
+                <PhoneVerify submit-label="Sign In" :after-verify="() => router.push(authStore.nextRoute())" />
             </div>
             </template>
         </div>

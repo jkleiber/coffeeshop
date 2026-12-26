@@ -50,7 +50,7 @@
                 those drinks over.
             </p>
             <p class="footer-text">
-                Already have an account? <router-link to="/login">Sign In</router-link>
+                Already have an account? <router-link :to="{ path: '/login', query: route.query.redirect ? { redirect: route.query.redirect } : {} }">Sign In</router-link>
             </p>
         </div>
     </div>
