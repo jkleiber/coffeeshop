@@ -34,7 +34,14 @@ export default handle(async (body, req) => {
     }
 
     const drinks = Array.isArray(order.items) ? order.items.length : 0
-    tx.update(orderRef, { user_id: uid, claimedAt: FieldValue.serverTimestamp() })
+    // The order now shows the account's name (tracker, cashier, kitchen, ready
+    // message) in place of the one typed at checkout, if the account has one
+    const accountName = typeof userSnap.data().name === 'string' ? userSnap.data().name.trim().slice(0, 80) : ''
+    tx.update(orderRef, {
+      user_id: uid,
+      claimedAt: FieldValue.serverTimestamp(),
+      ...(accountName && { customerName: accountName }),
+    })
     tx.update(userRef, { drinkCount: FieldValue.increment(drinks) })
     return { claimed: true, drinks }
   })
