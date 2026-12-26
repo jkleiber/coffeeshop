@@ -38,7 +38,13 @@ export default async function health(req, res) {
     }
   }
   let brandName = null
-  if (loaded.brand === 'ok') brandName = (await import('./_lib/brand.js')).brand().name
+  if (loaded.brand === 'ok' && firebase === 'ok') {
+    try {
+      brandName = (await (await import('./_lib/brand.js')).getBrand()).name
+    } catch (err) {
+      brandName = 'error: ' + err.message.slice(0, 200)
+    }
+  }
   res.setHeader('Cache-Control', 'no-store')
   res.status(200).json({
     node: process.version,

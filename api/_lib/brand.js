@@ -1,4 +1,8 @@
-import { readBrand } from '../../shared/brand.js'
+import { db } from './firebaseAdmin.js'
+import { readBrand, mergeBrand } from '../../shared/brand.js'
 
-// Same VITE_BRAND_* variables the site is built with (Vercel gives functions every variable)
-export const brand = () => readBrand(process.env)
+// The admin-saved settings/brand doc, falling back to the VITE_BRAND_* variables
+export const getBrand = async () => {
+  const snap = await db().collection('settings').doc('brand').get()
+  return mergeBrand(snap.data(), readBrand(process.env))
+}

@@ -5,18 +5,24 @@ This template should help get you started developing with Vue 3 in Vite.
 ## Make it yours
 
 Each café or church runs its own copy: its own Firebase project, its own Vercel
-project, and its own brand. The brand comes from these variables, set in `.env`
-for local work and in Vercel → Settings → Environment Variables for the live
-site (they're read at build time, so redeploy after changing them):
+project, and its own brand. An admin sets the brand on the **Settings** page
+(in the menu under Staff), and it goes live as soon as they save:
 
-| Variable | Example | Used for |
+| Field | Example | Used for |
 | --- | --- | --- |
-| `VITE_BRAND_NAME` | `Grace Café` | Nav, page titles, the closed banner, the checkout text opt-in, ready texts, privacy policy and terms. Defaults to "Coffee Shop". |
-| `VITE_BRAND_OPERATOR` | `Grace Community Church` | Optional. Shown on the legal pages as "Grace Café is run by Grace Community Church". |
-| `VITE_BRAND_CONTACT` | `cafe@example.org` | Optional. Email or phone for questions and HELP on the legal pages. Without it they say "ask us at the counter". |
+| Shop name | `Grace Café` | Nav, page titles, the closed banner, the checkout text opt-in, ready texts, privacy policy and terms |
+| Run by | `Grace Community Church` | Optional. Shown on the legal pages as "Grace Café is run by Grace Community Church" |
+| Contact | `cafe@example.org` | Optional. Email or phone for questions and HELP on the legal pages. Without it they say "ask us at the counter" |
 
-`.env.example` lists every variable the app reads. The name in texts and on the
-legal pages should match the brand you register with your SMS provider.
+They're saved in Firestore at `settings/brand` (anyone can read it, only admins
+can change it). The name in texts and on the legal pages should match the
+brand you register with your SMS provider.
+
+Until an admin saves the Settings page, the site falls back to the optional
+`VITE_BRAND_NAME`, `VITE_BRAND_OPERATOR` and `VITE_BRAND_CONTACT` variables, then to
+"Coffee Shop". `VITE_BRAND_NAME` is also the page title in `index.html`, which link
+previews show because they don't run the app, so it's worth setting to the same
+name in Vercel (redeploy after changing it). `.env.example` lists every variable.
 
 To change the tab icon, edit the emoji in `index.html`'s `<link rel="icon">`.
 
