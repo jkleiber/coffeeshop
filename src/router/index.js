@@ -18,6 +18,8 @@ const routes = [
     component: () => import('../views/MenuAdminView.vue'),
     meta: { requiresAdmin: true, requiresLogin: true }
   },
+  { path: '/privacy', component: () => import('../views/PrivacyView.vue') },
+  { path: '/terms', component: () => import('../views/TermsView.vue') },
   { path: '/login', component: () => import('../views/LoginView.vue') },
   // Request a reset link, or (with ?oobCode= from the email) choose a new password
   { path: '/reset-password', component: () => import('../views/ResetPasswordView.vue') },
@@ -46,6 +48,8 @@ router.beforeEach(async (to, from, next) => {
 
   if (to.meta.requiresAdmin && !authStore.isAdmin) {
     next(authStore.isLoggedIn ? '/profile' : '/login')
+  } else if (to.meta.requiresLogin && !authStore.isLoggedIn) {
+    next('/login')
   } else if (to.meta.requiresEmployee && !authStore.isEmployee) {
     next('/login') // Redirect if not an employee
   } else if (isLoginPage && (authStore.isEmployee || authStore.isLoggedIn)) {

@@ -35,7 +35,8 @@ export default handle(async (body, req) => {
 
   const firstName = (order.customerName || user.name || '').split(' ')[0]
   try {
-    await sendText(user.phoneNumber, `${firstName ? `Hi ${firstName}! ` : ''}Your order is ready at the counter. ☕`)
+    // Wording matches the samples in the A2P campaign registration: brand name first, opt-out last
+    await sendText(user.phoneNumber, `JCF Coffee: ${firstName ? `Hi ${firstName}! ` : ''}Your order is ready at the counter. Reply STOP to opt out.`)
   } catch (err) {
     await orderRef.update({ readyNotifiedAt: FieldValue.delete() }) // allow a retry
     console.error('Ready text failed:', err)

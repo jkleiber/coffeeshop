@@ -15,11 +15,35 @@ import AppNav from './components/AppNav.vue'
       </router-view>
     </main>
 
+    <footer class="site-footer">
+      <router-link to="/privacy">Privacy Policy</router-link>
+      <span aria-hidden="true">·</span>
+      <router-link to="/terms">Terms &amp; Conditions</router-link>
+    </footer>
+
     <ToastHost />
   </div>
 </template>
 
 <style>
+.site-footer {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 2rem 1rem 1.5rem;
+  font-size: 0.85rem;
+  color: #9ca3af;
+}
+
+.site-footer a {
+  color: #6b7280;
+  text-decoration: none;
+}
+
+.site-footer a:hover {
+  text-decoration: underline;
+}
+
 /* Optional: Smooth transition between pages */
 .fade-enter-active,
 .fade-leave-active {
