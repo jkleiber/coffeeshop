@@ -83,5 +83,9 @@ npm run dev:api:emulators    # the api/ functions, with SMS dev mode
 npm run dev:emulators        # the app, using the emulators
 ```
 
+`dev:api` runs Node with `require()` of ES modules turned off, like Vercel's
+function runtime, so a dependency that would crash on Vercel crashes locally too.
+`GET /api/health` reports which server modules load and which settings are present.
+
 In SMS dev mode every code is `123456` and texts are printed by `dev:api` instead
 of being sent. Dev mode refuses to run on Vercel production.

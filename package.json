@@ -11,13 +11,13 @@
     "deploy:rules": "firebase deploy --only firestore:rules",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-coffeeshop",
     "dev:emulators": "vite --mode emulators",
-    "dev:api": "node scripts/dev-api.mjs",
-    "dev:api:emulators": "node scripts/dev-api.mjs --emulators"
+    "dev:api": "node --no-experimental-require-module scripts/dev-api.mjs",
+    "dev:api:emulators": "node --no-experimental-require-module scripts/dev-api.mjs --emulators"
   },
   "dependencies": {
     "autoprefixer": "^10.4.24",
     "firebase": "^12.8.0",
-    "firebase-admin": "^14.7.0",
+    "firebase-admin": "^13.10.0",
     "pinia": "^3.0.4",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.1.18",
