@@ -26,9 +26,6 @@ export default handle(async (body, req) => {
     if (!orderSnap.exists) throw new HttpError(404, 'Order not found.', 'not-found')
     if (!userSnap.exists) throw new HttpError(409, 'Finish creating your account first.', 'no-profile')
     const order = orderSnap.data()
-    // Staff signing in on the counter device shouldn't collect a customer's drinks
-    if (['employee', 'admin'].includes(userSnap.data().role)) return { claimed: false, reason: 'staff' }
-
     if (order.user_id === uid) return { claimed: false, reason: 'already-yours' }
     if (order.user_id) throw new HttpError(409, 'That order belongs to another account.', 'order-taken')
     if (order.customerName === DELETED_NAME || order.claimedAt) throw new HttpError(409, "That order can't be added.", 'order-taken')

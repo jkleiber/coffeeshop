@@ -146,7 +146,7 @@ without signing in see a **Start earning free drinks** card on the order tracker
 If they then create an account, sign in, or sign in with their phone on the same
 device, the order they're waiting on is added to the account and its drinks go
 on the punch card (`POST /api/account/claim-order`). Only a guest order from the
-last day that no account owns yet can be claimed, once, and not by staff accounts.
+last day that no account owns yet can be claimed, and only once.
 Earlier guest orders aren't matched up yet.
 
 ## Deleting an account

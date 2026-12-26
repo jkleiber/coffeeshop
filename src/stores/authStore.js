@@ -125,12 +125,10 @@ export const useAuthStore = defineStore('auth', () => {
     const orderId = localStorage.getItem('activeOrderId')
     if (!orderId) return
     try {
-      const { claimed, drinks, reason } = await callApi('account/claim-order', { orderId })
+      const { claimed, drinks } = await callApi('account/claim-order', { orderId })
       if (claimed) {
         await reloadProfile()
         useToastStore().success(`Your order counted: ${drinks} drink${drinks === 1 ? '' : 's'} added to your punch card.`)
-      } else if (reason === 'staff') {
-        useToastStore().show("Staff accounts don't earn rewards, so this order wasn't added.")
       }
     } catch (err) {
       if (['order-taken', 'order-too-old', 'not-found'].includes(err.code)) return
