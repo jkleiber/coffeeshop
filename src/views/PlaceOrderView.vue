@@ -17,7 +17,8 @@ const currentOrderId = ref(localStorage.getItem('activeOrderId') || null);
 // An order the customer clicked "Start New Order" on, so the tracker stops showing it
 const dismissedOrderId = ref(localStorage.getItem('dismissedOrderId') || null);
 const showPhoneSignup = ref(false)
-const notifySms = ref(true)
+// Unchecked by default: texting needs the customer's explicit opt-in each order
+const notifySms = ref(false)
 const showModal = ref(false)
 const selectedItem = ref(null)
 
@@ -96,8 +97,10 @@ const myOrder = computed(() => {
 
 const startNewOrder = () => {
     if (myOrder.value) {
-        dismissedOrderId.value = myOrder.value.id
-        localStorage.setItem('dismissedOrderId', myOrder.value.id)
+        // Read the id first: setting dismissedOrderId makes myOrder recompute to null
+        const id = myOrder.value.id
+        dismissedOrderId.value = id
+        localStorage.setItem('dismissedOrderId', id)
     }
     currentOrderId.value = null
     localStorage.removeItem('activeOrderId')
@@ -105,8 +108,7 @@ const startNewOrder = () => {
 
 const onPhoneVerified = () => {
     showPhoneSignup.value = false
-    notifySms.value = true
-    toast.success(`Signed in with ${formatPhone(authStore.phoneNumber)}.` + (store.features.readyTexts ? " We'll text you when it's ready." : ''))
+    toast.success(`Signed in with ${formatPhone(authStore.phoneNumber)}.`)
 }
 
 const submitOrder = async () => {
@@ -277,10 +279,17 @@ const getStatusColor = (status) => {
                             in</router-link> to get loyalty bonuses!</span>
                 </template>
 
-                <label v-else-if="store.features.readyTexts && authStore.phoneNumber" class="notify-toggle">
-                    <input type="checkbox" v-model="notifySms" />
-                    Text me at {{ formatPhone(authStore.phoneNumber) }} when it's ready
-                </label>
+                <div v-else-if="store.features.readyTexts && authStore.phoneNumber" class="notify-optin">
+                    <label class="notify-toggle">
+                        <input type="checkbox" v-model="notifySms" />
+                        Text me at {{ formatPhone(authStore.phoneNumber) }} when it's ready
+                    </label>
+                    <p class="sms-terms">
+                        One text per order from JCF Coffee. Msg &amp; data rates may apply. Reply STOP to opt out,
+                        HELP for help. <router-link to="/terms">Terms</router-link> ·
+                        <router-link to="/privacy">Privacy policy</router-link>
+                    </p>
+                </div>
                 <p v-else-if="store.features.readyTexts && store.features.phoneSignIn && !authStore.isEmployee" class="phone-pitch">
                     Want a text when it's ready? <router-link to="/profile">Add your phone number</router-link>.
                 </p>
@@ -444,6 +453,12 @@ const getStatusColor = (status) => {
     gap: 8px;
     margin-top: 6px;
     cursor: pointer;
+}
+
+.sms-terms {
+    margin: 4px 0 0 26px;
+    font-size: 0.8rem;
+    color: #6b7280;
 }
 
 .text-note {
