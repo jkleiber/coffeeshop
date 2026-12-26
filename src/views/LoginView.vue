@@ -48,7 +48,11 @@ const handleLogin = async () => {
                 </div>
 
                 <div class="form-group">
-                    <label>Password</label>
+                    <div class="label-row">
+                        <label>Password</label>
+                        <router-link :to="{ path: '/reset-password', query: email ? { email } : {} }"
+                            class="forgot-link">Forgot password?</router-link>
+                    </div>
                     <input type="password" v-model="password" placeholder="••••••••" required />
                 </div>
 
@@ -72,6 +76,23 @@ const handleLogin = async () => {
 </template>
 
 <style scoped>
+.label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+
+.forgot-link {
+    font-size: 0.85rem;
+    color: #3b82f6;
+    text-decoration: none;
+    margin-bottom: 0.5rem;
+}
+
+.forgot-link:hover {
+    text-decoration: underline;
+}
+
 .divider {
     display: flex;
     align-items: center;
