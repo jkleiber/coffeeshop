@@ -114,6 +114,31 @@ function runtime, so a dependency that would crash on Vercel crashes locally too
 In SMS dev mode every code is `123456` and texts are printed by `dev:api` instead
 of being sent. Dev mode refuses to run on Vercel production.
 
+## Push notifications
+
+Customers waiting on an order can tap **Notify me when it's ready**. When staff
+mark the order Ready, the server sends one browser notification, even if the page
+is closed. It's free and needs no approval, and works in Chrome, Edge, Firefox and
+Safari on Mac and Android. On iPhone, browsers only allow it for sites added to
+the Home Screen, so the button is hidden there.
+
+To turn it on, make a key pair once and set three variables in Vercel, then redeploy:
+
+```sh
+npx web-push generate-vapid-keys
+```
+
+| Variable | Value |
+| --- | --- |
+| `VITE_VAPID_PUBLIC_KEY` | The public key (it's built into the site, so it's public) |
+| `VAPID_PRIVATE_KEY` | The private key. Keep it secret |
+| `VAPID_SUBJECT` | `mailto:` an address you read, or the site's `https://` URL. Optional on Vercel, where it defaults to the production URL |
+
+Without the keys the button doesn't show. Keep the same keys afterwards: new keys
+break notifications that customers already turned on. Subscriptions are stored per
+order in `orderPush/{orderId}`, which only the server can read, and deleted once sent.
+`/api/health` shows whether the variables are set.
+
 ## Deleting an account
 
 Customers can delete their own account from **Profile → Delete account**. The
