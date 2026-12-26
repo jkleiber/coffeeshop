@@ -1,6 +1,13 @@
+<script setup>
+import { onMounted, onUnmounted } from 'vue'
+
+onMounted(() => { document.title = 'Terms and Conditions | JCF Coffee' })
+onUnmounted(() => { document.title = 'JCF Coffee' })
+</script>
+
 <template>
     <div class="legal">
-        <h1>Terms and conditions</h1>
+        <h1>Terms and Conditions</h1>
         <p class="updated">Last updated December 26, 2026</p>
 
         <h2>Ordering</h2>
@@ -33,7 +40,7 @@
         <h2>Changes</h2>
         <p>We may update these terms. The date at the top shows when they last changed.</p>
 
-        <p class="back"><router-link to="/privacy">Privacy policy</router-link> ·
+        <p class="back"><router-link to="/privacy">Privacy Policy</router-link> ·
             <router-link to="/">Back to ordering</router-link></p>
     </div>
 </template>
