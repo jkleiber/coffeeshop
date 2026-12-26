@@ -39,6 +39,9 @@ service cloud.firestore {
       // Allow any logged-in user to check if THEIR OWN ID exists in the employee list
       allow read: if request.auth != null && request.auth.uid == userId;
 
+      // Admins see every account (the Customers table on Settings)
+      allow read: if isAdmin();
+
       // Allow a user to create their profile only if they are logged in,
       // the document ID matches their new Auth UID, and they start as a customer.
       // Employee and admin roles are granted from the Firebase console.

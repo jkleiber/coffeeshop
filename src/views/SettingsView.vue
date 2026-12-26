@@ -3,6 +3,7 @@ import { reactive, ref, computed, watch } from 'vue'
 import { brand, saveBrand } from '../brand'
 import { BRAND_LIMITS } from '../../shared/brand.js'
 import { useToastStore } from '../stores/toastStore'
+import CustomersTable from '../components/CustomersTable.vue'
 
 const toast = useToastStore()
 const draft = reactive({ name: '', operator: '', contact: '' })
@@ -68,13 +69,15 @@ const save = async () => {
 
         <p class="hint links">See them in place: <router-link to="/privacy">Privacy Policy</router-link> ·
             <router-link to="/terms">Terms &amp; Conditions</router-link></p>
+
+        <CustomersTable />
     </div>
 </template>
 
 <style scoped>
 .settings-container {
     padding: 20px;
-    max-width: 500px;
+    max-width: 560px;
     margin: 0 auto;
 }
 

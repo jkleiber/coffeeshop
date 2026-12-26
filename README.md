@@ -150,6 +150,14 @@ checkout (`POST /api/account/claim-order`). Only a guest order from the
 last day that no account owns yet can be claimed, and only once.
 Earlier guest orders aren't matched up yet.
 
+## Customers
+
+Admins see every account on **Settings → Customers**: how close each person is
+to a free drink (buy 5, the 6th is free) and how many drinks they've ordered.
+Tap a column to sort by name, progress or total; tap again to reverse. Listing
+accounts needs the `users` read rule for admins in `firestore.rules`, so deploy
+the rules after updating (`firebase deploy --only firestore:rules`).
+
 ## Deleting an account
 
 Customers can delete their own account from **Profile → Delete account**. The
