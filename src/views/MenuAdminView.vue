@@ -422,8 +422,18 @@ const addNewDrink = () => {
     margin-top: 10px;
 }
 
+/* Checkbox rows wrap on narrow phones instead of running off the card */
+.row.toggles {
+    flex-wrap: wrap;
+    row-gap: 6px;
+}
+
 .input-name {
     flex: 1;
+    /* Inputs won't shrink below their default width without this, which
+       pushed the price box out of the card on phones */
+    min-width: 0;
+    box-sizing: border-box;
     padding: 8px;
     border: 1px solid #ccc;
     border-radius: 6px;
@@ -445,12 +455,14 @@ const addNewDrink = () => {
 
 .price-input {
     display: flex;
+    flex: none;
     align-items: center;
     gap: 4px;
 }
 
 .price-input input {
-    width: 80px;
+    box-sizing: border-box;
+    width: 5.5rem;
     padding: 8px;
     border: 1px solid #ccc;
     border-radius: 6px;
