@@ -63,6 +63,20 @@ service cloud.firestore {
         || (isEmployee() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isOpen', 'lastUpdated']));
     }
 
+    // The café's name and details, shown on every page and in texts
+    match /settings/brand {
+      allow read: if true;
+      allow create, update: if isAdmin() && validBrand(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    function validBrand(d) {
+      return d.keys().hasOnly(['name', 'operator', 'contact', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.get('operator', '') is string && d.get('operator', '').size() <= 100
+        && d.get('contact', '') is string && d.get('contact', '').size() <= 100;
+    }
+
     match /settings/modifiers {
       allow read: if true; // Customers need the drink options to order
       allow write: if isAdmin();
