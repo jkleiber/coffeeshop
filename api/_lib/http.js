@@ -46,6 +46,13 @@ export const getUserDoc = async (uid) => {
   return snap.exists ? snap.data() : null
 }
 
+export const requireAdmin = async (req) => {
+  const caller = await getCaller(req)
+  const user = await getUserDoc(caller.uid)
+  if (user?.role !== 'admin') throw new HttpError(403, 'Only admins can do that.', 'permission-denied')
+  return caller
+}
+
 export const requireEmployee = async (req) => {
   const caller = await getCaller(req)
   const user = await getUserDoc(caller.uid)

@@ -19,6 +19,9 @@ const modules = {
   'notify-ready': () => import('./notify-ready.js'),
   'account/delete': () => import('./account/delete.js'),
   'account/claim-order': () => import('./account/claim-order.js'),
+  'admin/rename-user': () => import('./admin/rename-user.js'),
+  'admin/delete-user': () => import('./admin/delete-user.js'),
+  'admin/set-role': () => import('./admin/set-role.js'),
   'push/subscribe': () => import('./push/subscribe.js'),
   'push/unsubscribe': () => import('./push/unsubscribe.js'),
 }

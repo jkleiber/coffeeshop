@@ -158,13 +158,21 @@ Tap a column to sort by name, progress or total; tap again to reverse. Listing
 accounts needs the `users` read rule for admins in `firestore.rules`, so deploy
 the rules after updating (`firebase deploy --only firestore:rules`).
 
+Tap a name to manage the account (these go through `api/admin/*`, admins only):
+- **Rename** it. Orders not picked up yet show the new name too.
+- **Change the role** to customer, staff or admin. Admins can't change their
+  own role, so the shop always keeps an admin.
+- **Delete** it: the sign-in, punch card and contact details are removed and
+  past orders lose the name, the same as a customer deleting their own account.
+  Admin accounts can't be deleted; change their role first.
+
 ## Deleting an account
 
 Customers can delete their own account from **Profile → Delete account**. The
 `POST /api/account/delete` function removes their user doc and Firebase Auth user
 and keeps their orders with the name replaced by "Deleted customer" and no link
 to the account. It needs `FIREBASE_SERVICE_ACCOUNT`. Staff accounts can't be
-deleted this way; remove those from the Firebase console.
+deleted this way; an admin can remove them from **Settings → Customers**.
 
 The privacy policy (`/privacy`) and terms (`/terms`) describe this, the SMS
 program and the opt-in. Keep them in sync with what the app does.

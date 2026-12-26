@@ -44,7 +44,7 @@ service cloud.firestore {
 
       // Allow a user to create their profile only if they are logged in,
       // the document ID matches their new Auth UID, and they start as a customer.
-      // Employee and admin roles are granted from the Firebase console.
+      // Employee and admin roles are granted by an admin on Settings (api/admin/set-role.js).
       // Phone numbers (and phone-only guest profiles) are only set by the server,
       // after the number is verified with a texted code.
       allow create: if request.auth != null && request.auth.uid == userId
