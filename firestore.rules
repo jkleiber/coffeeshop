@@ -82,6 +82,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Where to send each order's "ready" notification: only the server (Admin SDK)
+    match /orderPush/{orderId} {
+      allow read, write: if false;
+    }
+
     match /menu/{drinkId} {
       allow read: if true; // Everyone needs to see the drinks
       allow write: if isAdmin();

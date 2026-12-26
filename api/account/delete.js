@@ -18,10 +18,11 @@ export default handle(async (body, req) => {
 
   // Orders first, so a failure part way leaves an account that can try again
   const orders = await db().collection('orders').where('user_id', '==', uid).get()
-  for (let i = 0; i < orders.docs.length; i += 500) {
+  for (let i = 0; i < orders.docs.length; i += 250) {
     const batch = db().batch()
-    for (const doc of orders.docs.slice(i, i + 500)) {
+    for (const doc of orders.docs.slice(i, i + 250)) { // two writes each, 500 per batch
       batch.update(doc.ref, { customerName: DELETED_NAME, user_id: null, notifySms: false })
+      batch.delete(db().collection('orderPush').doc(doc.id)) // and any pending notification
     }
     await batch.commit()
   }

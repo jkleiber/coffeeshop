@@ -4,17 +4,22 @@
 const settings = [
   'FIREBASE_SERVICE_ACCOUNT', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN',
   'TWILIO_VERIFY_SERVICE_SID', 'TWILIO_FROM', 'SMS_DEV_MODE',
+  'VITE_VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT',
 ]
 const modules = {
   'firebase-admin': () => import('firebase-admin/app'),
   twilio: () => import('twilio'),
+  'web-push': () => import('web-push'),
   firebaseAdmin: () => import('./_lib/firebaseAdmin.js'),
   sms: () => import('./_lib/sms.js'),
+  push: () => import('./_lib/push.js'),
   brand: () => import('./_lib/brand.js'),
   'phone/start': () => import('./phone/start.js'),
   'phone/verify': () => import('./phone/verify.js'),
   'notify-ready': () => import('./notify-ready.js'),
   'account/delete': () => import('./account/delete.js'),
+  'push/subscribe': () => import('./push/subscribe.js'),
+  'push/unsubscribe': () => import('./push/unsubscribe.js'),
 }
 
 export default async function health(req, res) {

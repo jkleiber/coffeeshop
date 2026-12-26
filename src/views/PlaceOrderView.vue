@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { NONE, SYRUP_KEY, TEMPS, describeModifier, groupOptions } from '@/modifiers';
 import { useToastStore } from '@/stores/toastStore';
 import PhoneVerify from '@/components/PhoneVerify.vue';
+import OrderTracker from '@/components/OrderTracker.vue';
 import { formatPhone } from '@/api';
 
 const store = useCoffeeStore()
@@ -145,37 +146,14 @@ const submitOrder = async () => {
     }
 }
 
-const getStatusColor = (status) => {
-    switch (status) {
-        case 'Received': return '#fce588' // Yellow
-        case 'Preparing': return '#fca5a5' // Red/Orange
-        case 'Ready': return '#86efac' // Green
-        default: return '#eee'
-    }
-}
 </script>
 
 <template>
     <div class="customer-container" v-if="store.isStoreOpen">
-        <h2>☕ Order Your Coffee</h2>
+        <h2>{{ myOrder && myOrder.status !== 'Completed' ? 'Your order' : '☕ Order Your Coffee' }}</h2>
 
-        <div v-if="myOrder && myOrder.status !== 'Completed'" class="tracker">
-            <div class="status-card" :style="{ backgroundColor: getStatusColor(myOrder.status) }">
-                <h3>Status: {{ myOrder.status }}</h3>
-                <p v-if="myOrder.status === 'Ready'">🎉 Your drink is ready at the counter!</p>
-                <p v-else>Hang tight, we are on it.</p>
-                <div class="progress-bar">
-                    <div class="step" :class="{ active: ['Received', 'Preparing', 'Ready'].includes(myOrder.status) }">1
-                    </div>
-                    <div class="line"></div>
-                    <div class="step" :class="{ active: ['Preparing', 'Ready'].includes(myOrder.status) }">2</div>
-                    <div class="line"></div>
-                    <div class="step" :class="{ active: ['Ready'].includes(myOrder.status) }">3</div>
-                </div>
-            </div>
-            <p v-if="myOrder.notifySms && myOrder.status !== 'Ready'" class="text-note">📱 We'll text you when it's ready.</p>
-            <button @click="startNewOrder" class="btn-secondary">Start New Order</button>
-        </div>
+        <OrderTracker v-if="myOrder && myOrder.status !== 'Completed'" :order="myOrder" :describe="describeCartItem"
+            @new-order="startNewOrder" />
 
         <div v-else>
             <div class="menu-grid">
@@ -462,10 +440,6 @@ const getStatusColor = (status) => {
     color: #6b7280;
 }
 
-.text-note {
-    text-align: center;
-    color: #374151;
-}
 
 .cart-section {
     border-top: 2px solid #eee;
@@ -495,43 +469,10 @@ const getStatusColor = (status) => {
     background: #ccc;
 }
 
-.status-card {
-    padding: 20px;
-    border-radius: 12px;
-    text-align: center;
-    margin-bottom: 20px;
-    transition: background 0.5s;
-}
 
-.progress-bar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-top: 15px;
-}
 
-.step {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: bold;
-    color: #aaa;
-}
 
-.step.active {
-    background: #3b82f6;
-    color: white;
-}
 
-.line {
-    width: 40px;
-    height: 4px;
-    background: #fff;
-}
 
 /* Modal and selection styling */
 .modal-overlay {

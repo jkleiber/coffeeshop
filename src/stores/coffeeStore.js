@@ -271,11 +271,17 @@ export const useCoffeeStore = defineStore('coffee', () => {
 
     await updateDoc(orderRef, { status: newStatus });
 
-    // Text the customer if they asked; the server sends at most one text per order
+    // Let the customer know however they asked (notification and/or text); the
+    // server decides and sends each at most once per order
     if (newStatus === 'Ready') {
-      if (features.value.readyTexts) callApi('notify-ready', { orderId })
-        .then(({ sent }) => { if (sent) useToastStore().success('Texted the customer that their order is ready.') })
-        .catch(err => useToastStore().error("Couldn't text the customer", err.message))
+      callApi('notify-ready', { orderId })
+        .then(({ sent, pushed, reason }) => {
+          const toast = useToastStore()
+          if (reason === 'sms-failed') toast.error("Couldn't text the customer", 'The text message failed to send.')
+          const how = [sent && 'texted', pushed && 'sent a notification to'].filter(Boolean)
+          if (how.length) toast.success(`${how.join(' and ').replace(/^./, (c) => c.toUpperCase())} the customer.`)
+        })
+        .catch(err => useToastStore().error("Couldn't notify the customer", err.message))
     }
   }
 
