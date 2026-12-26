@@ -5,6 +5,7 @@ import { db } from './_lib/firebaseAdmin.js'
 import { handle, requireEmployee, getUserDoc, HttpError } from './_lib/http.js'
 import { sendText } from './_lib/sms.js'
 import { getFeatures } from './_lib/features.js'
+import { getBrand } from './_lib/brand.js'
 
 export default handle(async (body, req) => {
   await requireEmployee(req)
@@ -36,7 +37,7 @@ export default handle(async (body, req) => {
   const firstName = (order.customerName || user.name || '').split(' ')[0]
   try {
     // Wording matches the samples in the A2P campaign registration: brand name first, opt-out last
-    await sendText(user.phoneNumber, `JCF Coffee: ${firstName ? `Hi ${firstName}! ` : ''}Your order is ready at the counter. Reply STOP to opt out.`)
+    await sendText(user.phoneNumber, `${(await getBrand()).name}: ${firstName ? `Hi ${firstName}! ` : ''}Your order is ready at the counter. Reply STOP to opt out.`)
   } catch (err) {
     await orderRef.update({ readyNotifiedAt: FieldValue.delete() }) // allow a retry
     console.error('Ready text failed:', err)

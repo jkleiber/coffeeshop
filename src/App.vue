@@ -1,6 +1,13 @@
 <script setup>
 import ToastHost from './components/ToastHost.vue'
 import AppNav from './components/AppNav.vue'
+import { watchEffect } from 'vue'
+import { useRoute } from 'vue-router'
+import { pageTitle } from './brand'
+
+// Tab title follows the page and the brand (which can change while the site is open)
+const route = useRoute()
+watchEffect(() => { document.title = pageTitle(route.meta.title) })
 </script>
 
 <template>

@@ -1,4 +1,5 @@
 <script setup>
+import { brand } from '../brand'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useCoffeeStore } from '../stores/coffeeStore'
 import { useAuthStore } from '@/stores/authStore';
@@ -285,7 +286,7 @@ const getStatusColor = (status) => {
                         Text me at {{ formatPhone(authStore.phoneNumber) }} when it's ready
                     </label>
                     <p class="sms-terms">
-                        One text per order from JCF Coffee. Msg &amp; data rates may apply. Reply STOP to opt out,
+                        One text per order from {{ brand.name }}. Msg &amp; data rates may apply. Reply STOP to opt out,
                         HELP for help. <router-link to="/terms">Terms &amp; Conditions</router-link> ·
                         <router-link to="/privacy">Privacy Policy</router-link>
                     </p>
@@ -306,7 +307,7 @@ const getStatusColor = (status) => {
         <div class="banner-content">
             <span class="banner-icon">🔒</span>
             <div class="banner-text">
-                <strong>The Coffee Shop is Closed</strong>
+                <strong>{{ brand.name }} is closed</strong>
             </div>
         </div>
     </div>

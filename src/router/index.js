@@ -18,8 +18,13 @@ const routes = [
     component: () => import('../views/MenuAdminView.vue'),
     meta: { requiresAdmin: true, requiresLogin: true }
   },
-  { path: '/privacy', component: () => import('../views/PrivacyView.vue') },
-  { path: '/terms', component: () => import('../views/TermsView.vue') },
+  { path: '/privacy', component: () => import('../views/PrivacyView.vue'), meta: { title: 'Privacy Policy' } },
+  { path: '/terms', component: () => import('../views/TermsView.vue'), meta: { title: 'Terms & Conditions' } },
+  {
+    path: '/settings',
+    component: () => import('../views/SettingsView.vue'),
+    meta: { requiresAdmin: true, requiresLogin: true, title: 'Settings' }
+  },
   { path: '/login', component: () => import('../views/LoginView.vue') },
   // Request a reset link, or (with ?oobCode= from the email) choose a new password
   { path: '/reset-password', component: () => import('../views/ResetPasswordView.vue') },

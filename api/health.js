@@ -10,6 +10,7 @@ const modules = {
   twilio: () => import('twilio'),
   firebaseAdmin: () => import('./_lib/firebaseAdmin.js'),
   sms: () => import('./_lib/sms.js'),
+  brand: () => import('./_lib/brand.js'),
   'phone/start': () => import('./phone/start.js'),
   'phone/verify': () => import('./phone/verify.js'),
   'notify-ready': () => import('./notify-ready.js'),
@@ -36,11 +37,20 @@ export default async function health(req, res) {
       firebase = err.message.slice(0, 300)
     }
   }
+  let brandName = null
+  if (loaded.brand === 'ok' && firebase === 'ok') {
+    try {
+      brandName = (await (await import('./_lib/brand.js')).getBrand()).name
+    } catch (err) {
+      brandName = 'error: ' + err.message.slice(0, 200)
+    }
+  }
   res.setHeader('Cache-Control', 'no-store')
   res.status(200).json({
     node: process.version,
     modules: loaded,
     firebase,
+    brand: brandName, // public anyway: it's on every page
     settings: Object.fromEntries(settings.map((k) => [k, !!process.env[k]])),
   })
 }

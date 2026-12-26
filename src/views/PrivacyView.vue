@@ -1,17 +1,14 @@
 <script setup>
-import { onMounted, onUnmounted } from 'vue'
-
-// Reviewers (e.g. Twilio A2P) look for a page titled "Privacy Policy"
-onMounted(() => { document.title = 'Privacy Policy | JCF Coffee' })
-onUnmounted(() => { document.title = 'JCF Coffee' })
+import { brand, contactHref } from '../brand'
 </script>
 
 <template>
     <div class="legal">
         <h1>Privacy Policy</h1>
         <p class="updated">Last updated December 26, 2026</p>
+        <p v-if="brand.operator" class="operator">{{ brand.name }} is run by {{ brand.operator }}.</p>
 
-        <p>This policy explains what information JCF Coffee collects through this website and how JCF Coffee uses
+        <p>This policy explains what information {{ brand.name }} collects through this website and how {{ brand.name }} uses
             it.</p>
 
         <h2>What we collect</h2>
@@ -36,7 +33,7 @@ onUnmounted(() => { document.title = 'JCF Coffee' })
         <h2>Sharing</h2>
         <p><strong>We do not sell or share your SMS opt-in data or personal information with third parties for
                 marketing purposes.</strong></p>
-        <p>JCF Coffee uses Twilio to send texts and Google Firebase to store accounts and orders. They handle your
+        <p>{{ brand.name }} uses Twilio to send texts and Google Firebase to store accounts and orders. They handle your
             information only to provide those services to us.</p>
 
         <h2>Deleting your account</h2>
@@ -44,6 +41,11 @@ onUnmounted(() => { document.title = 'JCF Coffee' })
             and choose "Delete account". That removes your name, email address, phone number, SMS opt-in and
             loyalty points. Orders you placed stay in our records without your name or any link to you.</p>
         <p>To stop texts without deleting your account, reply STOP to any text.</p>
+
+        <h2>Questions</h2>
+        <p>For questions about this policy or your information, <template v-if="brand.contact">contact us at
+                <a v-if="contactHref" :href="contactHref">{{ brand.contact }}</a><template v-else>{{ brand.contact }}</template></template><template v-else>ask us
+                at the counter</template>.</p>
 
         <p class="back"><router-link to="/terms">Terms &amp; Conditions</router-link> ·
             <router-link to="/">Back to ordering</router-link></p>

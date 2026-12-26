@@ -91,3 +91,9 @@ body.nav-open {
 .legal a {
   color: #3b82f6;
 }
+
+.legal .operator {
+  color: #6b7280;
+  font-size: 0.9rem;
+  margin: 0.25rem 0 0;
+}
