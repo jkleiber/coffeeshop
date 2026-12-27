@@ -7,7 +7,8 @@ import { NONE, SYRUP_KEY, TEMPS, describeModifier, groupOptions } from '@/modifi
 import { useToastStore } from '@/stores/toastStore';
 import PhoneVerify from '@/components/PhoneVerify.vue';
 import OrderTracker from '@/components/OrderTracker.vue';
-import { formatPhone } from '@/api';
+import { formatPhone, callApi } from '@/api';
+import { priceCart, cleanPromoCode, PROMO_CODE, FREE_REASONS } from '@/pricing';
 
 const store = useCoffeeStore()
 const authStore = useAuthStore()
@@ -113,8 +114,43 @@ const onPhoneVerified = () => {
     toast.success(`Signed in with ${formatPhone(authStore.phoneNumber)}.`)
 }
 
+// Checkout: promo code, the total, and how the customer will pay
+const showPromo = ref(false)
+const promoInput = ref('')
+const promoCode = ref(null) // applied and checked
+const checkingPromo = ref(false)
+const promoError = ref('')
+const paymentMethod = ref(null) // 'cash' | 'venmo', chosen by the customer
+
+const pricing = computed(() =>
+    priceCart(store.cart, authStore.isLoggedIn ? authStore.drinkCount : null, { promo: !!promoCode.value }))
+const needsPayment = computed(() => pricing.value.total > 0)
+const offersVenmo = computed(() => !!store.venmoHandle)
+// With no Venmo set up, cash is the only way, so there's nothing to choose
+const chosenPayment = computed(() => (offersVenmo.value ? paymentMethod.value : 'cash'))
+const money = (n) => `$${(Number(n) || 0).toFixed(2)}`
+
+const applyPromo = async () => {
+    promoError.value = ''
+    const code = cleanPromoCode(promoInput.value)
+    if (!PROMO_CODE.test(code)) { promoError.value = "That code isn't valid."; return }
+    checkingPromo.value = true
+    try {
+        const { valid } = await callApi('promo/check', { code })
+        if (valid) { promoCode.value = code; showPromo.value = false; promoInput.value = '' }
+        else promoError.value = "That code isn't valid."
+    } catch (err) {
+        promoError.value = "Couldn't check the code. Try again."
+        console.warn('Promo check failed:', err)
+    } finally {
+        checkingPromo.value = false
+    }
+}
+const removePromo = () => { promoCode.value = null; promoError.value = '' }
+
 const submitOrder = async () => {
     if (store.cart.length === 0 || (!authStore.isLoggedIn && (!customerFirstName.value || !customerLastName.value))) return
+    if (needsPayment.value && !chosenPayment.value) return
 
     let customerName = "";
     let customerUid = null;
@@ -129,9 +165,17 @@ const submitOrder = async () => {
     try {
         id = await store.placeOrder(store.cart, customerName, customerUid, {
             notifySms: store.features.readyTexts && notifySms.value && !!authStore.phoneNumber,
+            promoCode: promoCode.value,
+            paymentMethod: chosenPayment.value,
         })
     } catch (err) {
         console.error('Order failed:', err)
+        if (promoCode.value && err.code === 'permission-denied') {
+            // The rules turned it down: staff changed or cleared the code since it was applied
+            promoCode.value = null
+            toast.error("That promo code isn't active anymore", 'Your order wasn\'t placed. Check the new total and place it again.')
+            return
+        }
         toast.error("Couldn't place your order", err.message)
         return
     }
@@ -143,6 +187,8 @@ const submitOrder = async () => {
         authStore.refreshUserAfterOrder();
 
         store.clearCart()
+        promoCode.value = null
+        paymentMethod.value = null
     }
 }
 
@@ -223,8 +269,13 @@ const submitOrder = async () => {
                         <span v-if="item.slow" class="slow-tag">🐢 Takes longer</span>
                         <span v-if="!store.isOrderable(item.id)" class="unavailable-note">No longer available, please remove</span>
                         <div class="item-details">{{ describeCartItem(item) }}</div>
-                        <span class="item-price">${{ store.computeItemPrice(item, index, authStore?.drinkCount).toFixed(2)
-                        }}</span>
+                        <span class="item-price">
+                            <template v-if="pricing.lines[index]?.freeReason">
+                                <s class="was">{{ money(pricing.lines[index].base) }}</s>
+                                Free · {{ FREE_REASONS[pricing.lines[index].freeReason] }}
+                            </template>
+                            <template v-else>{{ money(pricing.lines[index]?.price) }}</template>
+                        </span>
                     </div>
 
                     <button @click="store.removeFromCart(index)" class="delete-btn" aria-label="Remove item">
@@ -273,9 +324,52 @@ const submitOrder = async () => {
                     Want a text when it's ready? <router-link to="/profile">Add your phone number</router-link>.
                 </p>
 
+                <div class="checkout">
+                    <div class="promo">
+                        <div v-if="promoCode" class="promo-applied">
+                            <span>Promo <strong>{{ promoCode }}</strong>: {{ pricing.promoApplied ? 'one drink free' : 'no drink left to make free' }}</span>
+                            <button type="button" class="btn-link" @click="removePromo">Remove</button>
+                        </div>
+                        <button v-else-if="!showPromo" type="button" class="btn-link" @click="showPromo = true">
+                            Have a promo code?
+                        </button>
+                        <form v-else class="promo-form" @submit.prevent="applyPromo">
+                            <input v-model="promoInput" placeholder="Promo code" aria-label="Promo code"
+                                autocapitalize="characters" autocomplete="off" maxlength="24" class="promo-input" />
+                            <button type="submit" class="btn-apply" :disabled="checkingPromo || !promoInput.trim()">
+                                {{ checkingPromo ? 'Checking…' : 'Apply' }}
+                            </button>
+                        </form>
+                        <p v-if="promoError" class="promo-error" role="alert">{{ promoError }}</p>
+                    </div>
+
+                    <div class="checkout-total">
+                        <span>Total</span>
+                        <strong>{{ money(pricing.total) }}</strong>
+                    </div>
+
+                    <div v-if="needsPayment" class="pay">
+                        <template v-if="offersVenmo">
+                            <p class="pay-label" id="pay-label">How will you pay?</p>
+                            <div class="pay-options" role="radiogroup" aria-labelledby="pay-label">
+                                <button v-for="m in [{ value: 'cash', label: 'Cash', hint: 'At the counter' }, { value: 'venmo', label: 'Venmo', hint: 'From your phone' }]"
+                                    :key="m.value" type="button" role="radio" :aria-checked="paymentMethod === m.value"
+                                    :class="{ on: paymentMethod === m.value }" @click="paymentMethod = m.value">
+                                    <span class="pay-name">{{ m.label }}</span>
+                                    <span class="pay-hint">{{ m.hint }}</span>
+                                </button>
+                            </div>
+                            <p v-if="paymentMethod === 'venmo'" class="pay-note">After you order, you'll get a button to pay
+                                {{ money(pricing.total) }} to @{{ store.venmoHandle }}.</p>
+                        </template>
+                        <p v-else class="pay-note">Pay with cash at the counter.</p>
+                    </div>
+                    <p v-else class="pay-note">Nothing to pay. Enjoy!</p>
+                </div>
+
                 <button @click="submitOrder" class="btn-primary" style="margin-top:1rem"
-                    :disabled="store.unorderableCartItems.length > 0 || (!authStore.isLoggedIn && !(customerFirstName && customerLastName))">
-                    Place Order
+                    :disabled="store.unorderableCartItems.length > 0 || (!authStore.isLoggedIn && !(customerFirstName && customerLastName)) || (needsPayment && !chosenPayment)">
+                    {{ needsPayment && !chosenPayment ? 'Choose how you\'ll pay' : 'Place Order' }}
                 </button>
             </div>
         </div>
@@ -444,6 +538,118 @@ const submitOrder = async () => {
 .cart-section {
     border-top: 2px solid #eee;
     padding-top: 20px;
+}
+
+.was {
+    color: #9ca3af;
+    margin-right: 4px;
+}
+
+.checkout {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #eee;
+}
+
+.promo-form {
+    display: flex;
+    gap: 8px;
+}
+
+.promo-input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font: inherit;
+    text-transform: uppercase;
+}
+
+.btn-apply {
+    padding: 10px 16px;
+    border: 1px solid #3b82f6;
+    border-radius: 6px;
+    background: #fff;
+    color: #2563eb;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-apply:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.promo-applied {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    border-radius: 8px;
+    color: #065f46;
+    font-size: 0.92rem;
+}
+
+.promo-error {
+    margin: 6px 0 0;
+    color: #b91c1c;
+    font-size: 0.88rem;
+}
+
+.checkout-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 14px 0 4px;
+    font-size: 1.1rem;
+}
+
+.pay-label {
+    margin: 12px 0 8px;
+    font-weight: 700;
+}
+
+.pay-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.pay-options button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 12px;
+    border: 2px solid #e5e7eb;
+    border-radius: 10px;
+    background: #fff;
+    color: #111827;
+    cursor: pointer;
+}
+
+.pay-options button.on {
+    border-color: #3b82f6;
+    background: #eff6ff;
+}
+
+.pay-name {
+    font-weight: 700;
+}
+
+.pay-hint {
+    font-size: 0.8rem;
+    color: #6b7280;
+}
+
+.pay-note {
+    margin: 8px 0 0;
+    color: #4b5563;
+    font-size: 0.9rem;
 }
 
 .input-name {

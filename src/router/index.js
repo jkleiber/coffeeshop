@@ -18,6 +18,11 @@ const routes = [
     component: () => import('../views/MenuAdminView.vue'),
     meta: { requiresAdmin: true, requiresLogin: true }
   },
+  {
+    path: '/reports',
+    component: () => import('../views/ReportsView.vue'),
+    meta: { requiresEmployee: true, requiresLogin: true, title: 'Reports' }
+  },
   { path: '/privacy', component: () => import('../views/PrivacyView.vue'), meta: { title: 'Privacy Policy' } },
   { path: '/terms', component: () => import('../views/TermsView.vue'), meta: { title: 'Terms & Conditions' } },
   {

@@ -4,6 +4,10 @@ import { brand, saveBrand } from '../brand'
 import { BRAND_LIMITS } from '../../shared/brand.js'
 import { useToastStore } from '../stores/toastStore'
 import CustomersTable from '../components/CustomersTable.vue'
+import { doc, updateDoc, deleteField, serverTimestamp } from 'firebase/firestore'
+import { db } from '../firebase'
+import { useCoffeeStore } from '../stores/coffeeStore'
+import { VENMO_HANDLE, cleanVenmoHandle } from '../pricing'
 
 const toast = useToastStore()
 const draft = reactive({ name: '', operator: '', contact: '' })
@@ -15,6 +19,31 @@ watch(() => [brand.loaded, brand.name, brand.operator, brand.contact], () => { i
 
 const changed = computed(() => ['name', 'operator', 'contact'].some((k) => draft[k].trim() !== brand[k]))
 const previewName = computed(() => draft.name.trim() || brand.name)
+
+// Venmo: customers who choose it at checkout get a pay button for this account
+const coffeeStore = useCoffeeStore()
+const venmoDraft = ref('')
+const savingVenmo = ref(false)
+watch(() => coffeeStore.venmoHandle, (h) => { if (!savingVenmo.value) venmoDraft.value = h }, { immediate: true })
+const venmoClean = computed(() => cleanVenmoHandle(venmoDraft.value))
+const venmoChanged = computed(() => venmoClean.value !== coffeeStore.venmoHandle)
+const venmoValid = computed(() => !venmoClean.value || VENMO_HANDLE.test(venmoClean.value))
+const saveVenmo = async () => {
+    if (!venmoValid.value) return
+    savingVenmo.value = true
+    try {
+        await updateDoc(doc(db, 'settings', 'store'), {
+            venmoHandle: venmoClean.value || deleteField(),
+            lastUpdated: serverTimestamp(),
+        })
+        venmoDraft.value = venmoClean.value
+        toast.success(venmoClean.value ? `Customers can now pay @${venmoClean.value} with Venmo.` : 'Venmo turned off. Customers pay with cash.')
+    } catch (err) {
+        toast.error("Couldn't save the Venmo username", err.message)
+    } finally {
+        savingVenmo.value = false
+    }
+}
 
 const save = async () => {
     saving.value = true
@@ -69,6 +98,20 @@ const save = async () => {
 
         <p class="hint links">See them in place: <router-link to="/privacy">Privacy Policy</router-link> ·
             <router-link to="/terms">Terms &amp; Conditions</router-link></p>
+
+        <h3 class="section-title">Payments</h3>
+        <form class="settings-card" @submit.prevent="saveVenmo">
+            <label for="venmo-handle">Venmo username <span class="optional">optional</span></label>
+            <input id="venmo-handle" v-model="venmoDraft" placeholder="@grace-cafe" autocomplete="off"
+                autocapitalize="off" spellcheck="false" maxlength="31" />
+            <p v-if="!venmoValid" class="field-error" role="alert">Venmo usernames are 5–30 letters, numbers, dashes
+                or underscores.</p>
+            <p class="field-hint">With a username, customers choose cash or Venmo at checkout, and Venmo customers
+                get a button to pay this account the exact amount. Leave it empty for cash only.</p>
+            <button type="submit" class="save" :disabled="savingVenmo || !venmoChanged || !venmoValid">
+                {{ savingVenmo ? 'Saving…' : 'Save' }}
+            </button>
+        </form>
 
         <CustomersTable />
     </div>
@@ -166,6 +209,16 @@ input {
 
 .links {
     margin-top: 16px;
+}
+
+.section-title {
+    margin: 32px 0 10px;
+}
+
+.field-error {
+    color: #b91c1c;
+    font-size: 0.85rem;
+    margin: 6px 0 0;
 }
 
 .links a {

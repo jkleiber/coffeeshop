@@ -23,10 +23,13 @@ service cloud.firestore {
         || (request.auth != null && resource.data.user_id == request.auth.uid);
 
       // Guests order without an account; signed-in customers only as themselves.
-      // Only the server marks an order as texted.
+      // Only the server marks an order as texted. A promo code must be the
+      // shop's current one (customers can't read it, but the rules can).
       allow create: if (request.resource.data.get('user_id', null) == null
           || (request.auth != null && request.resource.data.user_id == request.auth.uid))
-        && !('readyNotifiedAt' in request.resource.data);
+        && !('readyNotifiedAt' in request.resource.data)
+        && request.resource.data.get('paymentMethod', 'cash') in ['cash', 'venmo', 'none']
+        && (!('promoCode' in request.resource.data) || isCurrentPromo(request.resource.data.promoCode));
 
       // Only Employees can update status or delete
       allow update, delete: if isEmployee();
@@ -61,9 +64,44 @@ service cloud.firestore {
 
     match /settings/store {
       allow read: if true; // Everyone needs to know if they can order
-      // Staff open and close the shop; only admins flip the text features
+      // Staff open and close the shop; only admins flip the text features and
+      // set the Venmo username
       allow update: if isAdmin()
-        || (isEmployee() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isOpen', 'lastUpdated']));
+        || (isEmployee() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isOpen', 'lastUpdated', 'openedAt']));
+    }
+
+    // The free-drink promo code, set by staff on the Cashier page. Customers
+    // can't read it; they apply it at checkout (api/promo/check.js) and the
+    // orders rule above checks it. Deleting it turns the promo off.
+    match /settings/promo {
+      allow read, delete: if isEmployee();
+      allow create, update: if isEmployee()
+        && request.resource.data.keys().hasOnly(['code', 'updatedAt'])
+        && request.resource.data.code is string
+        && request.resource.data.code.matches('^[A-Z0-9-]{3,20}$');
+    }
+
+    function isCurrentPromo(code) {
+      let promo = /databases/$(database)/documents/settings/promo;
+      return code is string && exists(promo) && get(promo).data.code == code;
+    }
+
+    // One report per shop session, saved by whoever closes the shop.
+    // Staff and admins see them; only admins correct or delete them.
+    match /reports/{reportId} {
+      allow read: if isEmployee();
+      allow create: if isEmployee() && validReport(request.resource.data);
+      allow update: if isAdmin() && validReport(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    function validReport(d) {
+      return d.closedAt is int
+        && d.drinksMade is int && d.drinksMade >= 0
+        && d.drinksSold is int && d.drinksSold >= 0 && d.drinksSold <= d.drinksMade
+        && d.cashRevenue is number && d.cashRevenue >= 0
+        && d.venmoRevenue is number && d.venmoRevenue >= 0
+        && d.get('note', '') is string && d.get('note', '').size() <= 500;
     }
 
     // The café's name and details, shown on every page and in texts

@@ -6,6 +6,7 @@ import {
 } from 'firebase/firestore'
 import { DEFAULT_MODIFIER_GROUPS, ALL_TEMPS } from '../modifiers'
 import { callApi } from '../api'
+import { priceCart, orderTotals, setItemFree } from '../pricing'
 import { useToastStore } from './toastStore'
 
 export const useCoffeeStore = defineStore('coffee', () => {
@@ -141,6 +142,9 @@ export const useCoffeeStore = defineStore('coffee', () => {
   const isStoreOpen = ref(true);
   // Admin switches for text features (see api/_lib/features.js). Missing = off.
   const features = ref({ phoneSignIn: false, readyTexts: false });
+  // The shop's Venmo username, for "Pay with Venmo" (set on Settings); '' = no Venmo
+  const venmoHandle = ref('');
+  const openedAt = ref(null); // when staff last opened the shop (ms)
 
   const initStoreStatus = () => {
     const storeRef = doc(db, 'settings', 'store');
@@ -149,6 +153,8 @@ export const useCoffeeStore = defineStore('coffee', () => {
         const data = snap.data();
         isStoreOpen.value = data.isOpen;
         features.value = { phoneSignIn: data.phoneSignIn === true, readyTexts: data.readyTexts === true };
+        venmoHandle.value = typeof data.venmoHandle === 'string' ? data.venmoHandle : '';
+        openedAt.value = typeof data.openedAt === 'number' ? data.openedAt : null;
       }
     });
   };
@@ -177,60 +183,40 @@ export const useCoffeeStore = defineStore('coffee', () => {
     cart.value = []
   }
 
-  const computeItemPrice = (item, index, drinkCount) => {
-      let itemPrice = (item.price);
-      if (!drinkCount) {
-        return itemPrice;
-      }
-
-      // If the customer's additional drinks put them at one more than some multiple of 5 drinks, give them a free drink when that occurs.
-      const newDrinkCount = drinkCount + index + 1;
-      if (newDrinkCount > 0 && newDrinkCount % 6 == 0) {
-          return 0.0;
-      }
-
-      return itemPrice;
-  }
-
   // 3. Actions
   // notifySms: text the customer's verified phone when the order is ready
-  const placeOrder = async (items, customerName, customerUid, { notifySms = false } = {}) => {
+  // promoCode: a code the customer applied (the rules check it matches the
+  // shop's); paymentMethod: 'cash' or 'venmo', or 'none' when nothing is owed
+  const placeOrder = async (items, customerName, customerUid, { notifySms = false, promoCode = null, paymentMethod = 'cash' } = {}) => {
     const unavailable = items.filter(item => !isOrderable(item.id))
     if (unavailable.length) {
       throw new Error(`No longer available: ${unavailable.map(i => i.name).join(', ')}. Remove it from your cart to order.`)
     }
 
-    // Guests have no user doc (customerUid is null), so they get no loyalty count
-    let drinkCount = 0;
+    // Guests have no user doc (customerUid is null), so they get no punch card
+    let drinkCount = null;
     if (customerUid) {
       const userRef = await getDoc(doc(db, 'users', customerUid));
-      if (userRef.exists()) {
-        drinkCount = userRef.data().drinkCount;
-      } else {
-        console.log("user does not exist")
-      }
+      drinkCount = userRef.exists() ? (userRef.data().drinkCount ?? 0) : 0;
     }
-    
-    let totalPrice = 0.00;
-    let numFreeDrinks = 0;
-    items.forEach((item, index) => {
-      const price = computeItemPrice(item, index, drinkCount);
-      if (price < 0.01) {
-        numFreeDrinks += 1;
-      }
-      totalPrice += price;
-      item.price = price;
-      console.log("$"+price.toFixed(2))
-    });
+
+    const { lines, total, promoApplied } = priceCart(items, drinkCount, { promo: !!promoCode })
+    const pricedItems = items.map((item, i) => ({
+      ...item,
+      basePrice: lines[i].base,
+      price: lines[i].price,
+      ...(lines[i].freeReason && { freeReason: lines[i].freeReason }),
+    }))
 
     const newOrder = {
       customerName,
       user_id: customerUid,
-      items: items, // Firebase handles arrays perfectly
+      items: pricedItems,
       status: 'Received', 
       isPaid: false,
-      price: totalPrice,
-      numFreeDrinks: numFreeDrinks,
+      ...orderTotals(pricedItems),
+      paymentMethod: total > 0 ? (paymentMethod === 'venmo' ? 'venmo' : 'cash') : 'none',
+      ...(promoApplied && { promoCode }),
       notifySms: !!(notifySms && customerUid),
       createdAt: Date.now(), // Use timestamp for sorting
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -285,6 +271,15 @@ export const useCoffeeStore = defineStore('coffee', () => {
     }
   }
 
+  // Staff mark one drink free, or charge for it again
+  const setDrinkFree = async (order, index, free) => {
+    await updateDoc(doc(db, 'orders', order.id), setItemFree(order, index, free))
+  }
+
+  const setPaymentMethod = async (order, method) => {
+    await updateDoc(doc(db, 'orders', order.id), { paymentMethod: method })
+  }
+
   const togglePayment = async (orderId) => {
     // Find the order in our local reactive array first
     const order = orders.value.find(o => o.id === orderId);
@@ -304,5 +299,5 @@ export const useCoffeeStore = defineStore('coffee', () => {
       .sort((a,b) => a.createdAt - b.createdAt)
   })
 
-  return { myOrders, listenToMyOrders, trackedOrder, trackOrder, menu, allDrinks, menuLoaded, modifierGroups, setModifierGroups, groupByKey, isOrderable, unorderableCartItems, addDrink, updateDrink, deleteDrink, seedDefaultMenu, orders, activeOrders, cart, isStoreOpen, features, listenToOrders, placeOrder, updateStatus, togglePayment, addToCart, removeFromCart, clearCart, computeItemPrice }
+  return { myOrders, listenToMyOrders, trackedOrder, trackOrder, menu, allDrinks, menuLoaded, modifierGroups, setModifierGroups, groupByKey, isOrderable, unorderableCartItems, addDrink, updateDrink, deleteDrink, seedDefaultMenu, orders, activeOrders, cart, isStoreOpen, features, venmoHandle, openedAt, listenToOrders, placeOrder, updateStatus, togglePayment, setDrinkFree, setPaymentMethod, addToCart, removeFromCart, clearCart }
 })

@@ -150,6 +150,28 @@ checkout (`POST /api/account/claim-order`). Only a guest order from the
 last day that no account owns yet can be claimed, and only once.
 Earlier guest orders aren't matched up yet.
 
+## Payments, promo codes and reports
+
+- **Cash or Venmo:** set the shop's Venmo username on **Settings → Payments**.
+  Customers then choose cash or Venmo at checkout. Venmo customers get a
+  **Pay with Venmo** button on the order tracker with the amount and a note
+  filled in. Staff see each order's method on the Cashier page, can switch it,
+  and mark it paid as before. With no username set, everyone pays cash.
+- **Free drinks:** the punch card (buy 5, the 6th is free), the promo code, and
+  **Make free** on the Cashier page, for drinks on the house. Each free drink
+  records why (`freeReason`: `reward`, `promo` or `comp`).
+- **Promo code:** staff set it on the Cashier page. It makes the priciest drink
+  in an order free, for anyone who enters it, until staff change it or turn it
+  off. Customers can't read the code (`settings/promo`). Checkout checks it with
+  `POST /api/promo/check`, and `firestore.rules` checks it again on the order.
+- **Reports:** closing the shop on the Cashier page saves a report of the
+  session (every order since it opened) to **Reports**: drinks made, drinks sold
+  for money, free drinks by reason, and expected revenue from cash and Venmo
+  separately. Staff and admins see reports; admins can correct or delete them.
+  The math is in `src/pricing.js` (`summarizeSession`).
+
+These need the rules in `firestore.rules`, so deploy them after updating.
+
 ## Customers
 
 Admins see every account on **Settings → Customers**: how close each person is
