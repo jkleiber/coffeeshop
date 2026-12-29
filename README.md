@@ -61,6 +61,27 @@ npm run dev
 npm run build
 ```
 
+### Tests
+
+```sh
+npm test                  # unit tests: pricing, rewards, reports, drink options, phone numbers
+npm run test:emulators    # database rules and api/ functions, against fresh emulators (needs Java 25+)
+npm run test:all          # both
+```
+
+`test:emulators` starts its own Firebase emulators, runs the tests and shuts them
+down, so stop `npm run emulators` first (they use the same ports). The tests wipe
+the emulators' data; they refuse to run against anything but localhost.
+
+- `tests/unit`: plain logic in `src/` and `shared/`
+- `tests/rules`: who can read and write what in `firestore.rules`
+- `tests/api`: the `api/` functions, called the way Vercel calls them
+
+GitHub Actions (`.github/workflows/ci.yml`) runs all of them and the build on
+every pull request. The **Tests and build** check has to pass before a pull
+request can be merged into `main`. When you change behavior on purpose, update
+the test that covers it in the same pull request.
+
 ## Phone numbers and text notifications
 
 Customers can verify a phone number with a texted code to track orders without an
