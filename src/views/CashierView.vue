@@ -200,7 +200,7 @@ const setFeature = (key, value) => updateDoc(storeRef, { [key]: value, lastUpdat
                 <div class="controls">
                     <button @click="store.togglePayment(order.id, order.isPaid)" class="btn-pay"
                         :class="{ paid: order.isPaid }">
-                        {{ order.isPaid ? 'PAID ($)' : 'UNPAID' }}
+                        {{ order.isPaid ? 'PAID ($)' : 'Mark Paid' }}
                     </button>
 
                     <button @click="nextStatus(order)" class="btn-action">
