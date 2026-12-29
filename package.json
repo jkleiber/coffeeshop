@@ -12,7 +12,10 @@
     "emulators": "firebase emulators:start --only auth,firestore --project demo-coffeeshop",
     "dev:emulators": "vite --mode emulators",
     "dev:api": "node --no-experimental-require-module scripts/dev-api.mjs",
-    "dev:api:emulators": "node --no-experimental-require-module scripts/dev-api.mjs --emulators"
+    "dev:api:emulators": "node --no-experimental-require-module scripts/dev-api.mjs --emulators",
+    "test": "vitest run --project unit",
+    "test:emulators": "firebase emulators:exec --only auth,firestore --project demo-coffeeshop 'vitest run --project emulators'",
+    "test:all": "npm test && npm run test:emulators"
   },
   "dependencies": {
     "autoprefixer": "^10.4.24",
@@ -27,11 +30,13 @@
     "web-push": "^4.0.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@vitejs/plugin-vue": "^6.0.3",
     "firebase-tools": "^16.0.1",
     "prettier": "3.8.1",
     "vite": "^7.3.1",
-    "vite-plugin-vue-devtools": "^8.0.5"
+    "vite-plugin-vue-devtools": "^8.0.5",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22.12.0"
