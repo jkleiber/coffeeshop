@@ -22,6 +22,7 @@ const modules = {
   'admin/rename-user': () => import('./admin/rename-user.js'),
   'admin/delete-user': () => import('./admin/delete-user.js'),
   'admin/set-role': () => import('./admin/set-role.js'),
+  'promo/check': () => import('./promo/check.js'),
   'push/subscribe': () => import('./push/subscribe.js'),
   'push/unsubscribe': () => import('./push/unsubscribe.js'),
 }

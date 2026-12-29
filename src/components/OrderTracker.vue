@@ -6,6 +6,8 @@ import { brand } from '../brand'
 import { pushSupported, pushPermission, pushOrderIds, enablePush, disablePush } from '../push'
 import { useToastStore } from '../stores/toastStore'
 import { useAuthStore } from '../stores/authStore'
+import { useCoffeeStore } from '../stores/coffeeStore'
+import { venmoLink, FREE_REASONS, freeReasonOf } from '../pricing'
 
 const props = defineProps({
     order: { type: Object, required: true },
@@ -15,8 +17,16 @@ const props = defineProps({
 const emit = defineEmits(['new-order'])
 const toast = useToastStore()
 const authStore = useAuthStore()
+const store = useCoffeeStore()
 
-// Rewards nudge for guests: buy 5, get the 6th free (see computeItemPrice)
+// Payment: what's owed and how they said they'd pay (older orders: cash)
+const owed = computed(() => Number(props.order.price) || 0)
+const payBy = computed(() => props.order.paymentMethod || (owed.value > 0 ? 'cash' : 'none'))
+const venmoHref = computed(() => store.venmoHandle
+    ? venmoLink(store.venmoHandle, owed.value, `${brand.name} order for ${props.order.customerName}`)
+    : null)
+
+// Rewards nudge for guests: buy 5, get the 6th free (see src/pricing.js)
 const REWARD_EVERY = 6
 const drinks = computed(() => props.order.items?.length ?? 0)
 const showRewards = computed(() => !authStore.isLoggedIn && drinks.value > 0)
@@ -102,13 +112,27 @@ watch(isReady, (ready, was) => { if (ready && was === false) navigator.vibrate?.
                         <span class="item-name">{{ item.name }}</span>
                         <span class="item-options">{{ describe(item) }}</span>
                     </div>
-                    <span class="item-price">{{ item.price < 0.01 ? 'Free' : money(item.price) }}</span>
+                    <span class="item-price">{{ freeReasonOf(item) ? `Free · ${FREE_REASONS[freeReasonOf(item)]}` : money(item.price) }}</span>
                 </li>
                 <li class="total">
                     <span>Total</span>
                     <span>{{ money(order.price) }}</span>
                 </li>
             </ul>
+
+            <div v-if="owed > 0" class="payment" :class="{ paid: order.isPaid }">
+                <p v-if="order.isPaid" class="pay-done">Paid{{ payBy === 'venmo' ? ' with Venmo' : '' }}. Thank you!</p>
+                <template v-else-if="payBy === 'venmo'">
+                    <a v-if="venmoHref" class="venmo-btn" :href="venmoHref" target="_blank" rel="noopener">
+                        Pay {{ money(owed) }} with Venmo
+                    </a>
+                    <p class="pay-text">
+                        <template v-if="venmoHref">To @{{ store.venmoHandle }}. We'll mark it paid once it comes in.</template>
+                        <template v-else>Pay {{ money(owed) }} with Venmo. Ask at the counter for our username.</template>
+                    </p>
+                </template>
+                <p v-else class="pay-text">Pay {{ money(owed) }} in cash at the counter.</p>
+            </div>
 
             <div v-if="!isReady && (pushSupported || order.notifySms)" class="notify">
                 <template v-if="pushSupported">
@@ -393,6 +417,55 @@ watch(isReady, (ready, was) => { if (ready && was === false) navigator.vibrate?.
 }
 
 /* Rewards nudge for guests */
+.payment {
+    margin-top: 1rem;
+    padding: 0.9rem;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    text-align: center;
+}
+
+.payment.paid {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+}
+
+.venmo-btn {
+    display: block;
+    padding: 12px;
+    border-radius: 10px;
+    background: #008cff;
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.venmo-btn:hover {
+    background: #0074d4;
+}
+
+.venmo-btn:focus-visible {
+    outline: 3px solid #93c5fd;
+    outline-offset: 2px;
+}
+
+.pay-text {
+    margin: 0.5rem 0 0;
+    color: #4b5563;
+    font-size: 0.9rem;
+}
+
+.payment > .pay-text:first-child {
+    margin-top: 0;
+}
+
+.pay-done {
+    margin: 0;
+    color: #065f46;
+    font-weight: 600;
+}
+
 .rewards {
     margin-top: 1rem;
     padding: 1.25rem;

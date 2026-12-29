@@ -8,7 +8,7 @@ import { useToastStore } from '../stores/toastStore'
 
 // Every registered account, with its punch card progress and drinks ordered.
 // Admins only (firestore.rules lets admins read every users doc).
-const REWARD_EVERY = 6 // buy 5, the 6th is free (see computeItemPrice)
+const REWARD_EVERY = 6 // buy 5, the 6th is free (see src/pricing.js)
 const NAME_MAX = 80
 const ROLE_OPTIONS = [
     { value: 'customer', label: 'Customer' },

@@ -15,6 +15,7 @@ const isStaff = computed(() => authStore.isLoggedIn && authStore.isEmployee)
 const staffLinks = computed(() => [
     { to: '/cashier', label: 'Cashier' },
     { to: '/kitchen', label: 'Kitchen' },
+    { to: '/reports', label: 'Reports' },
     ...(authStore.isAdmin ? [{ to: '/menu', label: 'Menu' }, { to: '/settings', label: 'Settings' }] : []),
 ])
 const firstName = computed(() => (authStore.userName || '').split(' ')[0])
